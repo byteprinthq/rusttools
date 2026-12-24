@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "games": [
+    "rust"
+  ],
+  "closing": "stays",
+  "limits": {
+    "wipes": {
+      "type": "number",
+      "min": 0,
+      "max": 48,
+      "default": 0,
+      "none": 0,
+      "unit": ""
+    },
+    "plans": {
+      "type": "number",
+      "min": 0,
+      "max": 20,
+      "default": 20,
+      "unit": ""
+    },
+    "plugins": {
+      "type": "switch",
+      "default": true
+    }
+  }
+}

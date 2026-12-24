@@ -1,0 +1,38 @@
+<?php
+
+return [
+    'server' => [
+        'rusttools' => [
+            'wipe' => '对服务器进行了清档',
+            'back' => '恢复到清档之前',
+            'failed' => '清档未成功',
+            'cancel' => '取消了清档',
+            'forget' => '删除了某次清档的旧文件',
+            'plan' => '保存了清档计划',
+            'plan_removed' => '删除了清档计划',
+            'plugin_installed' => '安装了插件 :name',
+            'plugin_updated' => '更新了插件 :name',
+            'plugin_removed' => '移除了插件 :name',
+            'plugin_back' => '恢复了插件 :name 的旧文件',
+            'plugin_load' => '加载了插件 :name',
+            'plugin_unload' => '卸载了插件 :name 的运行',
+            'plugin_reload' => '重新加载了插件 :name',
+            'plugin_config' => '修改了插件 :name 的设置',
+            'rights' => '修改了权限组 :name',
+            'settings' => '修改了游戏设置：:name',
+            'reload' => '让服务器重新读取了设置',
+            'person_kick' => '踢出了 :name',
+            'person_ban' => '封禁了 :name',
+            'person_unban' => '解除了对 :name 的封禁',
+            'person_owner' => '将 :name 设为服主',
+            'person_moderator' => '将 :name 设为管理员',
+            'person_nothing' => '取消了 :name 的身份',
+            'quick_save' => '保存了世界',
+            'quick_say' => '在游戏中说：:name',
+            'quick_day' => '切换到白天',
+            'quick_night' => '切换到夜晚',
+            'plugin_secrets' => '查看了插件 :name 的隐藏设置',
+            'mend' => '重新尝试恢复清档文件',
+        ],
+    ],
+];

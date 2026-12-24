@@ -1,0 +1,38 @@
+<?php
+
+return [
+    'server' => [
+        'rusttools' => [
+            'wipe' => 'A fait un wipe du serveur',
+            'back' => 'Est revenu avant un wipe',
+            'failed' => "Un wipe n'a pas marché",
+            'cancel' => 'A annulé un wipe',
+            'forget' => "A supprimé les anciens fichiers d'un wipe",
+            'plan' => 'A enregistré un plan de wipes',
+            'plan_removed' => 'A supprimé un plan de wipes',
+            'plugin_installed' => 'A installé le plugin :name',
+            'plugin_updated' => 'A mis à jour le plugin :name',
+            'plugin_removed' => 'A retiré le plugin :name',
+            'plugin_back' => "A remis l'ancien fichier du plugin :name",
+            'plugin_load' => 'A chargé le plugin :name',
+            'plugin_unload' => 'A déchargé le plugin :name',
+            'plugin_reload' => 'A rechargé le plugin :name',
+            'plugin_config' => 'A changé les réglages du plugin :name',
+            'rights' => 'A changé le groupe de droits :name',
+            'settings' => 'A changé des réglages du jeu : :name',
+            'reload' => 'A fait relire ses réglages au serveur',
+            'person_kick' => 'A expulsé :name',
+            'person_ban' => 'A banni :name',
+            'person_unban' => 'A levé le bannissement de :name',
+            'person_owner' => 'A nommé :name propriétaire',
+            'person_moderator' => 'A nommé :name modérateur',
+            'person_nothing' => 'A retiré le rôle de :name',
+            'quick_save' => 'A sauvé le monde',
+            'quick_say' => 'A dit dans le jeu : :name',
+            'quick_day' => 'A mis le jour',
+            'quick_night' => 'A mis la nuit',
+            'plugin_secrets' => 'A regardé les réglages masqués du plugin :name',
+            'mend' => "A réessayé de remettre les fichiers d'un wipe",
+        ],
+    ],
+];

@@ -1,0 +1,38 @@
+<?php
+
+return [
+    'server' => [
+        'rusttools' => [
+            'wipe' => 'Wiped the server',
+            'back' => 'Went back to before a wipe',
+            'failed' => 'A wipe did not work',
+            'cancel' => 'Cancelled a wipe',
+            'forget' => 'Deleted the old files of a wipe',
+            'plan' => 'Saved a plan for wipes',
+            'plan_removed' => 'Deleted a plan for wipes',
+            'plugin_installed' => 'Installed the plugin :name',
+            'plugin_updated' => 'Updated the plugin :name',
+            'plugin_removed' => 'Removed the plugin :name',
+            'plugin_back' => 'Brought back the older file of the plugin :name',
+            'plugin_load' => 'Loaded the plugin :name',
+            'plugin_unload' => 'Unloaded the plugin :name',
+            'plugin_reload' => 'Reloaded the plugin :name',
+            'plugin_config' => 'Changed the settings of the plugin :name',
+            'rights' => 'Changed the permission group :name',
+            'settings' => 'Changed settings of the game: :name',
+            'reload' => 'Had the server read its settings again',
+            'person_kick' => 'Kicked :name',
+            'person_ban' => 'Banned :name',
+            'person_unban' => 'Lifted the ban of :name',
+            'person_owner' => 'Made :name an owner',
+            'person_moderator' => 'Made :name a moderator',
+            'person_nothing' => 'Took the role of :name away',
+            'quick_save' => 'Saved the world',
+            'quick_say' => 'Said in the game: :name',
+            'quick_day' => 'Made it day',
+            'quick_night' => 'Made it night',
+            'plugin_secrets' => 'Looked at the hidden settings of the plugin :name',
+            'mend' => 'Tried again to put the files of a wipe back',
+        ],
+    ],
+];

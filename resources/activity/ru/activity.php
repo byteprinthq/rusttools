@@ -1,0 +1,38 @@
+<?php
+
+return [
+    'server' => [
+        'rusttools' => [
+            'wipe' => 'Сделан вайп сервера',
+            'back' => 'Возврат к состоянию до вайпа',
+            'failed' => 'Вайп не удался',
+            'cancel' => 'Вайп отменён',
+            'forget' => 'Удалены старые файлы вайпа',
+            'plan' => 'Сохранён план вайпов',
+            'plan_removed' => 'Удалён план вайпов',
+            'plugin_installed' => 'Установлен плагин :name',
+            'plugin_updated' => 'Обновлён плагин :name',
+            'plugin_removed' => 'Удалён плагин :name',
+            'plugin_back' => 'Возвращён прежний файл плагина :name',
+            'plugin_load' => 'Загружен плагин :name',
+            'plugin_unload' => 'Выгружен плагин :name',
+            'plugin_reload' => 'Перезагружен плагин :name',
+            'plugin_config' => 'Изменены настройки плагина :name',
+            'rights' => 'Изменена группа прав :name',
+            'settings' => 'Изменены настройки игры: :name',
+            'reload' => 'Сервер перечитал настройки',
+            'person_kick' => 'Кикнут :name',
+            'person_ban' => 'Забанен :name',
+            'person_unban' => 'Снят бан с :name',
+            'person_owner' => ':name теперь владелец',
+            'person_moderator' => ':name теперь модератор',
+            'person_nothing' => 'С :name снята роль',
+            'quick_save' => 'Мир сохранён',
+            'quick_say' => 'Сказано в игре: :name',
+            'quick_day' => 'Включён день',
+            'quick_night' => 'Включена ночь',
+            'plugin_secrets' => 'Посмотрел скрытые настройки плагина :name',
+            'mend' => 'Ещё раз попробовал вернуть файлы вайпа',
+        ],
+    ],
+];

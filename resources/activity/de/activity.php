@@ -1,0 +1,38 @@
+<?php
+
+return [
+    'server' => [
+        'rusttools' => [
+            'wipe' => 'Hat den Server gewipt',
+            'back' => 'Ist vor einen Wipe zurückgegangen',
+            'failed' => 'Ein Wipe hat nicht geklappt',
+            'cancel' => 'Hat einen Wipe abgebrochen',
+            'forget' => 'Hat die alten Dateien eines Wipes gelöscht',
+            'plan' => 'Hat einen Plan für Wipes gespeichert',
+            'plan_removed' => 'Hat einen Plan für Wipes gelöscht',
+            'plugin_installed' => 'Hat das Plugin :name installiert',
+            'plugin_updated' => 'Hat das Plugin :name aktualisiert',
+            'plugin_removed' => 'Hat das Plugin :name entfernt',
+            'plugin_back' => 'Hat die ältere Datei des Plugins :name zurückgeholt',
+            'plugin_load' => 'Hat das Plugin :name geladen',
+            'plugin_unload' => 'Hat das Plugin :name entladen',
+            'plugin_reload' => 'Hat das Plugin :name neu geladen',
+            'plugin_config' => 'Hat die Einstellungen des Plugins :name geändert',
+            'rights' => 'Hat die Rechtegruppe :name geändert',
+            'settings' => 'Hat Einstellungen des Spiels geändert: :name',
+            'reload' => 'Hat den Server seine Einstellungen neu lesen lassen',
+            'person_kick' => 'Hat :name gekickt',
+            'person_ban' => 'Hat :name gebannt',
+            'person_unban' => 'Hat den Bann von :name aufgehoben',
+            'person_owner' => 'Hat :name zum Owner gemacht',
+            'person_moderator' => 'Hat :name zum Moderator gemacht',
+            'person_nothing' => 'Hat :name die Rolle genommen',
+            'quick_save' => 'Hat die Welt gespeichert',
+            'quick_say' => 'Hat im Spiel gesagt: :name',
+            'quick_day' => 'Hat es Tag werden lassen',
+            'quick_night' => 'Hat es Nacht werden lassen',
+            'plugin_secrets' => 'Hat die verdeckten Einstellungen des Plugins :name angesehen',
+            'mend' => 'Hat noch einmal versucht, die Dateien eines Wipes zurückzulegen',
+        ],
+    ],
+];

@@ -1,0 +1,20 @@
+{
+  "id": "rusttools",
+  "name": "Tools for Rust",
+  "version": "1.0.0",
+  "author": "Zrzur",
+  "license": "PolyForm-Perimeter-1.0.0",
+  "icon": "art/icon.png",
+  "description": "Wipes by plan and at once, plugins, settings, people and quick actions for Rust servers.",
+  "provider": "ToolsforRust\\ToolsforRustProvider",
+  "autoload": { "ToolsforRust\\": "php/" },
+  "requires": { "panel": "^2.0", "php": "^8.3", "sdk": "^2.0" },
+  "ui": {
+    "entry": "dist/client.js",
+    "mode": "native",
+    "prefix": "rustt",
+    "screens": [
+      { "id": "main", "area": "server", "path": "rusttools", "permission": ["ext.rusttools.view"], "nav": { "label": "Tools for Rust", "icon": "flame", "order": 46 }, "when": { "runtime": true } }
+    ]
+  }
+}

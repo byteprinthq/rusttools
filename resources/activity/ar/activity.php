@@ -1,0 +1,38 @@
+<?php
+
+return [
+    'server' => [
+        'rusttools' => [
+            'wipe' => 'مسح الخادم',
+            'back' => 'عاد إلى ما قبل المسح',
+            'failed' => 'لم ينجح المسح',
+            'cancel' => 'ألغى عملية مسح',
+            'forget' => 'حذف الملفات القديمة لعملية مسح',
+            'plan' => 'حفظ خطة للمسح',
+            'plan_removed' => 'حذف خطة للمسح',
+            'plugin_installed' => 'ثبّت الإضافة :name',
+            'plugin_updated' => 'حدّث الإضافة :name',
+            'plugin_removed' => 'أزال الإضافة :name',
+            'plugin_back' => 'أعاد الملف الأقدم للإضافة :name',
+            'plugin_load' => 'حمّل الإضافة :name',
+            'plugin_unload' => 'أوقف الإضافة :name',
+            'plugin_reload' => 'أعاد تحميل الإضافة :name',
+            'plugin_config' => 'غيّر إعدادات الإضافة :name',
+            'rights' => 'غيّر مجموعة الصلاحيات :name',
+            'settings' => 'غيّر إعدادات اللعبة: :name',
+            'reload' => 'جعل الخادم يقرأ إعداداته من جديد',
+            'person_kick' => 'طرد :name',
+            'person_ban' => 'حظر :name',
+            'person_unban' => 'ألغى الحظر عن :name',
+            'person_owner' => 'جعل :name مالكًا',
+            'person_moderator' => 'جعل :name مشرفًا',
+            'person_nothing' => 'سحب دور :name',
+            'quick_save' => 'حفظ العالم',
+            'quick_say' => 'قال في اللعبة: :name',
+            'quick_day' => 'جعل الوقت نهارًا',
+            'quick_night' => 'جعل الوقت ليلًا',
+            'plugin_secrets' => 'اطّلع على الإعدادات المخفية للإضافة :name',
+            'mend' => 'حاول من جديد إعادة ملفات مسح',
+        ],
+    ],
+];
