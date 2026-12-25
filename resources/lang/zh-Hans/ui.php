@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'leave_page' => '你的更改尚未保存。要离开页面吗？',
     'plans_none' => '此服务器已关闭清档计划。管理员可以开启。',
     'mods_closed' => '此服务器已关闭插件和权限。管理员可以开启。',
     'wipes_full' => '过去 24 小时的清档：已用 :most / :most。下一次可在 :when 进行。',

@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'leave_page' => 'You have unsaved changes. Leave this page?',
     'plans_none' => 'Wipe plans are switched off for this server. The administrator can allow them.',
     'mods_closed' => 'Plugins and permissions are switched off for this server. The administrator can allow them.',
     'wipes_full' => 'Wipes in the last 24 hours: :most of :most used. The next is possible :when.',

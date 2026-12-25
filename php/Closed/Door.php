@@ -35,7 +35,7 @@ final class Door
     public static function check(?string ...$parts): void
     {
         $path = strtolower(self::clean(...array_map(strval(...), $parts)));
-        abort_if($path === ServerFiles::OURS || str_starts_with($path, ServerFiles::OURS.'/'), 403, (string) trans('ext-rusttools::ui.closed'));
+        abort_if($path === ServerFiles::OURS || str_starts_with($path, ServerFiles::OURS.'/'), 403, (string) trans('ext-rusttools::ui.closed', [], request()->user()?->language));
     }
 
     /** A download is a signed address, which the panel makes without asking any of the classes here. */

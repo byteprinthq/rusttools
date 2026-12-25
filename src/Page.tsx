@@ -1,6 +1,7 @@
 import { http, PageHeading, ServerContentBlock, Spinner, useCurrentServerRequired, useServerPermission } from '@pterodactyl/sdk';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState, type ComponentType } from 'react';
+import { useEffect, type ComponentType } from 'react';
+import { useAddress } from './address';
 import { People } from './People';
 import { Plugins } from './plugins/Plugins';
 import { Quick } from './Quick';
@@ -10,8 +11,6 @@ import { useWords } from './words';
 import { Wipes } from './wipes/Wipes';
 
 const parts: Record<string, ComponentType> = { wipes: Wipes, plugins: Plugins, rights: Rights, settings: Settings, people: People };
-
-const asked = () => new URLSearchParams(location.hash.slice(1)).get('part') ?? '';
 
 export default function Page() {
     const { t } = useWords();
@@ -30,7 +29,7 @@ export default function Page() {
     const tabs = ['wipes', files && 'plugins', permissions && console && 'rights', settings && files && reads && 'settings', people && files && reads && 'people'].filter((one) => typeof one === 'string');
     const modded = (one: string) => one === 'plugins' || one === 'rights';
     const open = tabs.filter((one) => !modded(one) || here.data?.plugins === true);
-    const [chosen, setChosen] = useState(asked);
+    const [chosen, go] = useAddress();
     const waits = here.isPending && modded(chosen) && tabs.includes(chosen);
     const part = waits || open.includes(chosen) ? chosen : 'wipes';
     const Part = parts[part]!;
@@ -39,18 +38,13 @@ export default function Page() {
     useEffect(() => {
         document.getElementById(`rustt-tab-${part}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }, [part]);
-    const go = (to: string) => {
-        setChosen(to);
-        // So that a reload or a link leads to the same part.
-        history.replaceState(history.state, '', `#part=${to}`);
-    };
 
     return (
         <ServerContentBlock title={t('title')}>
             <PageHeading title={t('title')} description={t('about')} />
             <div className='rustt-page'>
                 {quick && console && <Quick />}
-                <div role='tablist' aria-label={t('title')} className='rustt-tabs'>
+                <div role='tablist' data-game-parts='1' aria-label={t('title')} className='rustt-tabs'>
                     {tabs.map((one) => (
                         <button
                             key={one}
@@ -69,7 +63,7 @@ export default function Page() {
                                 const step = event.key === 'ArrowRight' ? right : event.key === 'ArrowLeft' ? -right : 0;
                                 if (!step) return;
                                 const next = open[(Math.max(0, open.indexOf(one)) + step + open.length) % open.length]!;
-                                go(next);
+                                go(next, true);
                                 document.getElementById(`rustt-tab-${next}`)?.focus();
                             }}
                         >

@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'leave_page' => 'Deine Änderungen sind nicht gespeichert. Seite verlassen?',
     'plans_none' => 'Wipe-Pläne sind für diesen Server abgeschaltet. Der Administrator kann sie erlauben.',
     'mods_closed' => 'Plugins und Rechte sind für diesen Server abgeschaltet. Der Administrator kann sie erlauben.',
     'wipes_full' => 'Wipes in den letzten 24 Stunden: :most von :most verbraucht. Der nächste ist :when möglich.',

@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'leave_page' => 'Tus cambios no están guardados. ¿Salir de la página?',
     'plans_none' => 'Los planes de wipe están desactivados en este servidor. El administrador puede permitirlos.',
     'mods_closed' => 'Los plugins y los permisos están desactivados en este servidor. El administrador puede permitirlos.',
     'wipes_full' => 'Wipes en las últimas 24 horas: :most de :most usados. El siguiente será posible :when.',

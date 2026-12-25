@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'leave_page' => 'Tes modifications ne sont pas enregistrées. Quitter la page ?',
     'plans_none' => 'Les plans de wipe sont désactivés pour ce serveur. L’administrateur peut les autoriser.',
     'mods_closed' => 'Les plugins et les permissions sont désactivés pour ce serveur. L’administrateur peut les autoriser.',
     'wipes_full' => 'Wipes des dernières 24 heures : :most sur :most utilisés. Le prochain sera possible :when.',

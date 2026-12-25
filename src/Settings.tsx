@@ -1,10 +1,11 @@
-import { Alert, Button, Card, Input, Select, Switch, TextArea, toast, useServerPermission } from '@pterodactyl/sdk';
+import { Alert, Button, Card, Input, Select, Switch, TextArea, toast, useServerPermission, useNavigationBlocker } from '@pterodactyl/sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { stopOf, useApi, type Say, type Setting, type Settings as Data } from './api';
 import { Field, Pending, toWrong, Wrong } from './ui';
 import { apart, number, useWords, weekday } from './words';
 import { zones } from './zones';
+import { sure } from './address';
 
 const word = (key: string) => key.replace('.', '_');
 
@@ -29,6 +30,7 @@ export function Settings() {
         },
     });
     const reload = useMutation({ mutationFn: () => api.post('/settings/reload'), onSuccess: () => toast.success(t('settings.reloaded')) });
+    useNavigationBlocker(Object.keys(changed).length > 0, { confirm: sure(t('leave_page')) });
     if (!list.data) return <Pending error={list.error} again={() => void list.refetch()} />;
     const { settings, tags, path, state } = list.data;
     const mayWrite = creates && updates;
