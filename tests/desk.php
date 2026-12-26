@@ -138,6 +138,13 @@ try {
     Updates::tick();
     $is('measured by the worker', true, $until(fn (): bool => DB::table('rusttools_figures')->where('server_id', $id)->exists(), 40));
     $is('shown', [200, true], [$ask($full, 'GET', '/figures', ['hours' => 24]), $json('on')]);
+    // The look of every minute reads, asks the servers and writes some seconds later; the daily turn may have written in between.
+    [$look, $turn] = [Desk::of($server), Desk::of($server)];
+    $turn->note(['turn' => ['at' => 1, 'done' => ['Kits'], 'back' => []], 'bad' => ['Shop' => '2.0.0']]);
+    $look->note(['uptime' => 5]);
+    $is('two that write do not lose a word of each other', [['Kits'], ['Shop' => '2.0.0'], 5], [Desk::of($server)->seen['turn']['done'] ?? null, Desk::of($server)->seen['bad'] ?? null, Desk::of($server)->seen['uptime'] ?? null]);
+    $look->note(['turn' => null, 'bad' => null]);
+    $is('and what is taken away is gone', false, isset(Desk::of($server)->seen['turn']) || isset(Desk::of($server)->seen['bad']));
     $is('no other span', 422, $ask($full, 'GET', '/figures', ['hours' => 25]));
 
     // The verdict about a restart, without doing it

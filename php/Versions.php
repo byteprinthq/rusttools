@@ -46,7 +46,7 @@ final class Versions
                     $said = Outside::to(self::FROM[$of])->acceptJson()->get(self::FROM[$of])->throw()->json();
                     $known = ['found' => self::read($of, (array) $said)];
                 } catch (Throwable $problem) {
-                    report($problem);
+                    Outside::report($problem);
                     $known = ['found' => null];
                 }
                 Cache::put($key, $known, $known['found'] === null ? self::FAILED : self::FRESH);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ToolsforRust;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Pterodactyl\Models\Server;
 use Pterodactyl\Models\User;
 
@@ -54,12 +55,21 @@ final class Desk extends Model
         return $this->user_id === null ? null : User::query()->find($this->user_id);
     }
 
-    /** Only when the row is there: looking at a page switches nothing on. @param array<string, mixed> $facts */
+    /**
+     * Only when the row is there: looking at a page switches nothing on. The look of every minute and the daily turn of the plugins write at the same time,
+     * so it goes on top of what stands there now, not of what this one read some seconds ago.
+     *
+     * @param array<string, mixed> $facts
+     */
     public function note(array $facts): void
     {
-        $this->seen = array_filter($facts + ($this->seen ?? []), fn (mixed $one): bool => $one !== null);
-        if ($this->exists) {
-            self::query()->whereKey($this->server_id)->update(['seen' => json_encode($this->seen)]);
-        }
+        DB::transaction(function () use ($facts): void {
+            $now = $this->exists ? self::query()->lockForUpdate()->find($this->server_id)?->seen : $this->seen;
+            $this->seen = array_filter($facts + ($now ?? []), fn (mixed $one): bool => $one !== null);
+            if ($this->exists) {
+                self::query()->whereKey($this->server_id)->update(['seen' => json_encode($this->seen)]);
+                $this->syncOriginalAttribute('seen');
+            }
+        }, 3);
     }
 }

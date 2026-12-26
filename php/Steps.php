@@ -6,6 +6,7 @@ namespace ToolsforRust;
 
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Pterodactyl\Contracts\Backups\DeletesBackups;
 use Pterodactyl\Contracts\Backups\InitiatesBackups;
 use Pterodactyl\Contracts\Servers\SendsServerPower;
@@ -115,6 +116,9 @@ final class Steps
         } catch (Refused $problem) {
             return $this->undo($wipe, 'failed', $problem->getMessage());
         } catch (Throwable $problem) {
+            if (self::told($wipe, $problem)) {
+                return self::NEXT;
+            }
             if (self::isAway($problem) && time() - ($wipe->data['away'] ?? time()) < self::AWAY) {
                 $this->remember($wipe, ['away' => $wipe->data['away'] ?? time()]);
 
@@ -529,6 +533,9 @@ final class Steps
                 $this->power->send($this->server, 'start');
             }
         } catch (Throwable $problem) {
+            if (self::told($wipe, $problem)) {
+                return self::NEXT;
+            }
             $again = ($wipe->data['again'] ?? 0) + 1;
             $this->remember($wipe, ['again' => $again]);
             if (self::isAway($problem) ? time() - $wipe->data['mending'] < self::MEND : $again <= 6) {
@@ -566,6 +573,17 @@ final class Steps
         $open = array_values(array_filter($moves, fn (array $one): bool => in_array($one['from'], $away, true)));
 
         return $open !== [] && ($this->console->state() !== 'offline' || $this->files->names(array_column($open, 'to')) !== []);
+    }
+
+    /** Trying again hides what went wrong. A fault in our own code is written down at the first try, and one after the end always. @return bool whether it was over already */
+    private static function told(Wipe $wipe, Throwable $problem): bool
+    {
+        $over = $wipe->status !== 'running';
+        if ($over || ($problem instanceof \Error && ($wipe->data['again'] ?? 0) === 0)) {
+            report($problem);
+        }
+
+        return $over;
     }
 
     /** @param array<string, mixed> $facts */

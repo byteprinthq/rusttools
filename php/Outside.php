@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace ToolsforRust;
 
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
+use Throwable;
 
 /** Questions to the outside. An address a person can choose never leads back into the owner's own network. */
 final class Outside
@@ -33,6 +37,13 @@ final class Outside
             ]);
     }
 
+    /** A service that is down or has had enough of us is no failure of ours: the panel would call the whole extension broken for it. */
+    public static function report(Throwable $problem): void
+    {
+        $down = $problem instanceof ConnectionException || ($problem instanceof RequestException && ($problem->response->serverError() || in_array($problem->response->status(), [403, 429], true)));
+        $down ? Log::warning('Tools for Rust: a service outside does not answer. '.$problem->getMessage()) : report($problem);
+    }
+
     private static function address(string $host): string
     {
         $all = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : array_merge(
@@ -45,7 +56,7 @@ final class Outside
             }
         }
 
-        return $all[0] ?? throw new RuntimeException('This address was not found.');
+        return $all[0] ?? throw new ConnectionException('This address was not found.');
     }
 
     public static function isPublic(string $address): bool

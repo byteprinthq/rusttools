@@ -14,7 +14,7 @@ away() {
     docker exec "$box" rm -rf "$d"; rm -rf "$out" "$here"
 }
 trap away EXIT; trap 'echo "stopped from outside, not finished"; exit 143' INT TERM HUP
-tar -cf - $(ls -d extension.json plans.json games php database resources/lang resources/helper tests 2>/dev/null) | docker exec -i "$box" tar -C "$d" -xf - || { echo 'nothing was tried: the files did not arrive'; exit 1; }
+tar -cf - $(ls -d extension.json plans.json games php database routes resources/lang resources/helper tests 2>/dev/null) | docker exec -i "$box" tar -C "$d" -xf - || { echo 'nothing was tried: the files did not arrive'; exit 1; }
 [ -n "$(docker exec "$box" sh -c "diff -rq $d/php /app/extensions/$id/php 2>&1")" ] && { echo "WRONG the $id installed there is not this one"; wrong=1; }
 since=$(docker exec "$box" date '+%F %T')
 
@@ -46,12 +46,14 @@ if wanted words; then code=0; node --experimental-strip-types tests/words.mjs > 
 if wanted here; then code=0; node --experimental-strip-types tests/here.mjs > "$out" 2>&1 || code=$?; told here $code; fi
 if wanted json; then code=0; node --experimental-strip-types tests/json.mjs > "$out" 2>&1 || code=$?; told json $code; fi
 part units 300 units.php
+part names 120 names.php
 part zone 60 zone.php
 part schedule 120 schedule.php
 part plans 300 plans.php
-if wanted panel || wanted desk || wanted rights || wanted turn || wanted helper || wanted hard || wanted cut || wanted slow; then
+if wanted panel || wanted end || wanted desk || wanted rights || wanted turn || wanted helper || wanted hard || wanted cut || wanted slow; then
     docker image inspect byteprint-rust-test:1 >/dev/null 2>&1 || docker build -q -t byteprint-rust-test:1 tests >/dev/null || { echo 'WRONG the image of the pretended server was not built'; wrong=1; }
     part panel 1100 panel.php
+    part end 600 end.php
     part desk 600 desk.php
     part rights 900 rights.php
     part turn 300 turn.php
@@ -64,4 +66,7 @@ fi
 # A refusal or a service being down is never written down as this extension having failed (RULES-FOR-AGENTS).
 said=$(docker exec "$box" sh -c 'cat /app/storage/logs/laravel-$(date +%F).log 2>/dev/null' | grep -a 'Failed to load' | grep -aE "Failed to load .?\"$id\\\\?\"" | awk -v since="[$since" 'substr($0, 1, 20) >= since' | cut -c1-300)
 if [ -z "$said" ]; then echo 'log: the panel wrote down no failure'; else echo "log: WRONG, $(wc -l <<< "$said") failures"; head -5 <<< "$said" | sed 's/^/    /'; wrong=1; fi
+# A fault in our own code (a class that is not there, a wrong type) is wrong even where trying again hid it from every part above.
+said=$(docker exec "$box" sh -c 'cat /app/storage/logs/laravel-$(date +%F).log 2>/dev/null' | grep -aE "\(\\\\?[A-Za-z]*Error\(code: .* at /app/extensions/$id/" | awk -v since="[$since" 'substr($0, 1, 20) >= since' | cut -c1-300)
+if [ -z "$said" ]; then echo 'faults: none of ours in the log'; else echo "faults: WRONG, $(wc -l <<< "$said") of ours in the log"; head -5 <<< "$said" | sed 's/^/    /'; wrong=1; fi
 [ $wrong = 1 ] && exit 1; [ $skipped = 1 ] && exit 3; exit 0

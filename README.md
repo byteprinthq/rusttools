@@ -258,7 +258,7 @@ extension. What was set in the game stays as it is.
 
 A pretended server to try everything on, in one command: `bash tests/start.sh <name of the test panel>`.
 
-Tests: `tests/units.php` and `tests/json.mjs` for sums and reading, `tests/panel.php` for every route and whole wipes, `tests/hard.php` for what can go wrong,
+Tests: `tests/units.php` and `tests/json.mjs` for sums and reading, `tests/names.php` for a forgotten `use`, `tests/end.php` for the last lines of a wipe, `tests/panel.php` for every route and whole wipes, `tests/hard.php` for what can go wrong,
 `tests/rights.php` for each route without each of its permissions and for words that try to become commands, `tests/turn.php` for the daily update of plugins,
 `tests/helper.php` for a helper that is old, broken or gone, `tests/cut.php` for a wipe that is cut off in each step, and `tests/slow.php` for a server that
 does not stop, with the real ten minutes, all on a real panel and node with a server that only pretends to be the game

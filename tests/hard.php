@@ -304,8 +304,9 @@ try {
         }
     };
     $steps = app()->make(ToolsforRust\Steps::class, ['power' => $power]);
+    // Never saved: no worker may take it.
     $copy = $row($id)->replicate();
-    $copy->forceFill(['status' => 'done', 'step' => 'stop', 'cancel' => false, 'note' => null, 'finished_at' => now()]);
+    $copy->forceFill(['status' => 'running', 'step' => 'stop', 'cancel' => false, 'note' => null, 'finished_at' => null]);
     $set = fn (array $data) => $copy->data = $data + ['saving' => true, 'was_running' => true];
     $quits = fn (): int => count(array_keys($told(), 'quit', true));
     $was = $quits();

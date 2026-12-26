@@ -98,7 +98,7 @@ final class Umod
                 throw_if(max($all, $now) > self::LARGEST, Refused::class, 'umod');
             }])->get($url)->throw()->body();
         } catch (Throwable $problem) {
-            report($problem);
+            Outside::report($problem);
             throw new Refused('umod', 502);
         }
         if ($plugin['sum'] !== '' && ! hash_equals($plugin['sum'], sha1($answer))) {
@@ -149,7 +149,7 @@ final class Umod
         try {
             $answer = $ask();
         } catch (Throwable $problem) {
-            report($problem);
+            Outside::report($problem);
             throw new Refused('umod', 502);
         }
         Cache::put($key, ['asked' => time()] + $answer, $seconds);

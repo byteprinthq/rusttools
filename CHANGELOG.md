@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1
+
+- After a wipe, a way back or a restart, the page shows seed and size of the new map at once, not up to five minutes later
+- A fault in our own code during a wipe is always written to the log of the panel, also when trying again got over it
+- The daily update of plugins no longer forgets now and then what it did, or which new version was bad, when the look of every minute writes at the same moment
+- When Steam's version service, uMod or Carbon does not answer, the panel no longer shows the extension as failed
+
 ## 1.1.0
 
 - The state of the server on top of every tab, and what is wrong right now with the way to put it right
