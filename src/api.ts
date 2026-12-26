@@ -41,6 +41,10 @@ export interface Wants {
     /** The files that stood in the list. Of anything else only a file whose name says clearly what it is may go. */
     seen: string[];
     start: boolean;
+    /** Files by a pattern with * and ?, "data/" in front for the data of plugins. Plans from before 1.1.0 have none. */
+    patterns?: string[];
+    /** Told the console before the server is saved and stopped. */
+    commands?: string[];
 }
 
 export interface Plan {
@@ -62,7 +66,7 @@ export interface MapNow {
 
 export interface Wipe {
     id: number;
-    kind: WipeKind | 'back';
+    kind: WipeKind | 'back' | 'restart';
     status: 'running' | 'done' | 'failed' | 'cancelled' | 'skipped';
     step: string;
     steps: string[];
@@ -159,6 +163,7 @@ export interface Offered {
     at: string | null;
     downloads: number;
     page: string | null;
+    icon?: string | null;
 }
 
 export interface Setting {
@@ -201,6 +206,185 @@ export interface Player {
     ping: number;
     seconds: number;
     health: number;
+}
+
+/** What `serverinfo` of the game said, and when. */
+export interface Info {
+    at: number;
+    people: number;
+    most: number;
+    queued: number;
+    joining: number;
+    frames: number;
+    things: number;
+    memory: number;
+    in: number;
+    out: number;
+    uptime: number;
+    map: string;
+    time: number | null;
+    wiped: number | null;
+    version: string | null;
+    protocol: string | null;
+}
+
+export interface Fault {
+    what: string;
+    way: 'wipes' | 'updates' | 'plugins' | 'figures' | 'restart' | null;
+    about: Record<string, string | number>;
+}
+
+export interface State {
+    state: string;
+    info: Info | null;
+    machine: { memory: number; memory_most: number; disk: number; disk_most: number; cpu: number; uptime: number };
+    figures: boolean;
+    running: Wipe | null;
+    next: { at: number; kind: WipeKind } | null;
+    wiped: number | null;
+    faults: Fault[];
+    insights: boolean;
+    map: MapNow | null;
+}
+
+/** [seconds since 1970, people, frames, things, memory in MB, bytes in, bytes out] */
+export type Point = [number, number, number, number, number, number, number];
+export interface Figures {
+    on: boolean;
+    every: number;
+    days: number;
+    step: number;
+    points: Point[];
+}
+
+export interface Version {
+    is: string | null;
+    newest: string | null;
+    at: number | null;
+    old: boolean;
+}
+
+export interface RestartPlan {
+    on: boolean;
+    what: ('game' | 'framework')[];
+    when: 'now' | 'empty' | 'time';
+    time: string | null;
+    zone: string | null;
+    minutes: number[];
+    text: string;
+    apart: number;
+}
+
+export interface Updates {
+    state: string;
+    mods: 'oxide' | 'carbon' | null;
+    versions: Partial<Record<'game' | 'oxide' | 'carbon', Version>>;
+    /** Whether the egg brings the newest at every start. Null: it does not say. */
+    start: boolean | null;
+    restart: RestartPlan | null;
+    plugins: { on: boolean; time: string; zone: string } | null;
+    by: string | null;
+    turn: { at: number; done: string[]; back: string[] } | null;
+    bad: Record<string, string>;
+    waits: { do: boolean; why: 'none' | 'tried' | 'wipe' | 'people' | 'time' | 'rights' | null; for: string; at: number | null } | null;
+    rights: string[];
+    history: (Wipe & { for: string })[];
+}
+
+export interface Helper {
+    there: boolean;
+    possible: boolean;
+    version: string | null;
+    newest: string;
+}
+
+export interface Somebody {
+    id: string;
+    name: string;
+    first: number | null;
+    last: number | null;
+    played: number;
+    kills: number | null;
+    deaths: number | null;
+    online: boolean;
+    health: number | null;
+    ping: number | null;
+    seconds: number | null;
+    role: 'owner' | 'moderator' | null;
+    banned: boolean;
+    reason?: string | null;
+}
+
+export interface Everybody {
+    state: string;
+    page: number;
+    pages: number;
+    found: number;
+    counts: { all: number; online: number };
+    at: number | null;
+    helper: Helper;
+    people: Somebody[];
+}
+
+export interface About {
+    state: string;
+    helper: Helper;
+    at: number | null;
+    person: Somebody;
+    can: { console: boolean; bodies: boolean; address: boolean; helper: boolean };
+    history: { what: string; about: string; by: string | null; at: number }[];
+}
+
+export interface Body {
+    online: boolean;
+    sleeping: boolean;
+    dead: boolean;
+    wounded: boolean;
+    health: number;
+    health_most: number;
+    food: number;
+    food_most: number;
+    water: number;
+    water_most: number;
+    bleeding: number;
+    radiation: number;
+    temperature: number;
+    wet: number;
+    x: number;
+    y: number;
+    z: number;
+    grid: string;
+    ping: number;
+    seconds: number;
+    violations: number;
+    muted: boolean;
+    address: string | null;
+}
+
+/** [position, uid, shortname, name, amount, condition, most condition, what a blueprint teaches] */
+export type Item = [number, string, string, string, number, number | null, number | null, string | null];
+export interface Slots {
+    size: number;
+    items: Item[];
+}
+export type Part = 'wear' | 'belt' | 'main' | 'pack';
+
+/** What the server says about somebody right now. `game`: without our helper it only knows whether they are here. */
+export interface Now {
+    by: 'game' | 'helper';
+    at: number;
+    online: boolean;
+    body: Body | null;
+    bag: Record<Part, Slots | null> | null;
+    counted: { first: number; last: number; played: number; kills: number; deaths: number } | null;
+    since?: number;
+}
+
+/** What umod.org knows about the plugins that are here. */
+export interface Known {
+    more: boolean;
+    asked: string[];
+    plugins: Record<string, { icon: string | null; version: string; author: string; downloads: number; at: string | null; page: string | null; title: string }>;
 }
 
 /** All calls of the page go through here, to the routes of routes/server.php. */

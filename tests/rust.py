@@ -2,7 +2,7 @@
 
 Its answers are written after the wiki of Facepunch and the source of Oxide and Carbon. It is not the game: what the real one does can differ.
 """
-import json, os, random, re, signal, sys, threading, time
+import base64, json, os, random, re, signal, sys, threading, time
 from pathlib import Path
 
 home = Path(os.environ.get("RUST_HOME", "/home/container"))
@@ -70,6 +70,9 @@ def load(name):
     if about is None or "BROKEN" in path.read_text("utf8", "replace"):
         loaded[name] = "Failed to compile: ; expected | Line: 12, Pos: 5"
         return say(f"Error while compiling {name}: ; expected | Line: 12, Pos: 5")
+    if "KEEPSOLD" in path.read_text("utf8", "replace") and isinstance(loaded.get(name), tuple):
+        # As Oxide does it when it has a version that ran: that one goes on, and only the console says so.
+        return say(f"Error while compiling {name}: ; expected | Line: 12, Pos: 5")
     config = Path(mods[1]) / f"{name}.json"
     if not config.exists():
         config.write_text('{\n  "Enabled": true,\n  "Seconds": 5.0,\n  "Owner": 76561198000000001,\n  "Message": "Hello <color=#ff0000>you</color>",\n  "Items": [\n    "wood",\n    "stones"\n  ],\n  "Limits": {\n    "vip": 10,\n    "default": 2\n  }\n}')
@@ -124,6 +127,8 @@ def framework(text):
     args = rest.split()
     if word == "plugins":
         return plugins()
+    if word == "version":
+        return say("Oxide.Rust Version: 2.0.7000\nOxide.Rust Branch: master" if mod == "oxide" else "Carbon v2.0.150.0 [release]")
     if word in ("load", "unload", "reload") and args:
         if word != "load":
             loaded.pop(args[0], None)
@@ -157,6 +162,103 @@ def framework(text):
     say(f"Command '{mods[3]}{text}' not found")
 
 
+# What our helper keeps about whoever is there: enough to look at, to change and to look again.
+began, bodies, muted = int(time.time()), {}, set()
+kinds = {"wood": ("Wood", 2, 1000), "stones": ("Stones", 2, 1000), "rifle.ak": ("Assault Rifle", 0, 1), "metal.facemask": ("Metal Facemask", 4, 1), "bandage": ("Bandage", 7, 3),
+    "metal.fragments": ("Metal Fragments", 2, 1000), "scrap": ("Scrap", 2, 1000), "lowgradefuel": ("Low Grade Fuel", 2, 500), "ammo.rifle": ("5.56 Rifle Ammo", 8, 128), "syringe.medical": ("Medical Syringe", 6, 2),
+    "bearmeat.cooked": ("Cooked Bear Meat", 7, 20), "hatchet": ("Hatchet", 5, 1), "pistol.revolver": ("Revolver", 0, 1), "furnace": ("Furnace", 2, 1), "lock.code": ("Code Lock", 1, 10), "door.hinged.metal": ("Sheet Metal Door", 1, 1), "roadsign.jacket": ("Road Sign Jacket", 4, 1)}
+
+
+class No(Exception):
+    pass
+
+
+def body(who):
+    if who not in online:
+        raise No("nobody")
+    return bodies.setdefault(who, {"health": 87.5, "food": 320.0, "water": 90.0, "x": 120.0, "z": -340.0, "dead": False, "next": 100, "bag": {
+        "wear": [[0, "11", "metal.facemask", 1, 80.0, 100.0]], "belt": [[0, "12", "rifle.ak", 1, 20.0, 100.0]], "main": [[0, "13", "wood", 500, None, None], [3, "14", "stones", 1000, None, None]], "pack": None}})
+
+
+def desk(what, sent):
+    who = str(sent.get("id", ""))
+    if what == "hello":
+        return {"version": loaded["ZrzurDesk"][2], "since": began, "known": len(online)}
+    if what == "items":
+        return {"items": [[short, *about] for short, about in kinds.items()]}
+    if what == "map":
+        return {"size": int(size), "places": [["Outpost", 100, 200], ["Lighthouse", -900, 1200]]}
+    if what == "people":
+        old = [["76561198000000009", "Gone", began - 9000, began - 5000, 4000, 2, 3]]
+        return {"online": [[i, n, 88, 23, 754, began, 754, 1, 0, 120, -340] for i, n in online.items()], "known": [p for p in old if p[3] > sent.get("since", 0)], "began": began, "more": False, "sleeping": 0}
+    if what == "person":
+        if who not in online:
+            return {"name": None, "since": began, "counted": None, "body": None, "bag": None}
+        one = body(who)
+        slots = {part: None if box is None else {"size": {"wear": 8, "belt": 6, "main": 24}[part], "items": [[p, uid, short, kinds[short][0], many, now, most, None] for p, uid, short, many, now, most in box]} for part, box in one["bag"].items()}
+        return {"name": online[who], "since": began, "counted": {"first": began, "last": int(time.time()), "played": 754, "kills": 1, "deaths": 0}, "bag": slots, "body": {
+            "online": True, "sleeping": False, "dead": one["dead"], "wounded": False, "health": one["health"], "health_most": 100, "food": one["food"], "food_most": 500, "water": one["water"], "water_most": 250, "bleeding": 0,
+            "radiation": 0, "temperature": 21.5, "wet": 0, "x": one["x"], "y": 12, "z": one["z"], "grid": "K12", "ping": 23, "seconds": 754, "violations": 0.4, "muted": who in muted, "address": "203.0.113.7:51000"}}
+    one = body(who)
+    if what == "give":
+        if sent["item"] not in kinds:
+            raise No("item")
+        used, free = {i[0] for i in one["bag"]["main"]}, None
+        free = next((n for n in range(24) if n not in used), None)
+        if free is None:
+            raise No("room")
+        one["next"] += 1
+        one["bag"]["main"].append([free, str(one["next"]), sent["item"], sent["amount"], None, None])
+        return {"given": sent["amount"], "wanted": sent["amount"], "name": kinds[sent["item"]][0]}
+    if what == "take":
+        for box in filter(None, one["bag"].values()):
+            for item in box:
+                if item[1] == str(sent["uid"]):
+                    many = min(sent.get("amount", item[3]), item[3])
+                    item[3] -= many
+                    if not item[3]:
+                        box.remove(item)
+                    return {"taken": many, "name": kinds[item[2]][0]}
+        raise No("moved")
+    if what == "empty":
+        if sent["part"] == "pack":
+            raise No("part")
+        parts = ["wear", "belt", "main"] if sent["part"] == "all" else [sent["part"]]
+        many = sum(len(one["bag"][p]) for p in parts)
+        for p in parts:
+            one["bag"][p] = []
+        return {"taken": many}
+    if what != "act":
+        raise No("unknown")
+    do = sent["do"]
+    if one["dead"] and do not in ("message", "mute", "unmute"):
+        raise No("dead")
+    if do == "to":
+        there = body(str(sent["to"]))
+        one["x"], one["z"] = there["x"], there["z"]
+    elif do == "place":
+        if max(abs(sent["x"]), abs(sent["z"])) > int(size) / 2:
+            raise No("outside")
+        one["x"], one["z"] = sent["x"], sent["z"]
+    elif do in ("mute", "unmute"):
+        (muted.add if do == "mute" else muted.discard)(who)
+    else:
+        one.update({"heal": {"health": 100.0}, "feed": {"food": 500.0}, "water": {"water": 250.0}, "hurt": {"health": max(0, one["health"] - sent.get("amount", 0))}, "kill": {"health": 0, "dead": True}, "message": {}}[do])
+    return {"ok": True, "body": desk("person", {"id": who})["body"]}
+
+
+def helper(rest):
+    mark, what, *more = rest.split(" ")
+    try:
+        said = desk(what, json.loads(base64.b64decode(more[0])) if more else {})
+    except No as no:
+        said = {"no": str(no)}
+    text = json.dumps(said, separators=(",", ":"))
+    pieces = [text[n:n + 900] for n in range(0, len(text), 900)]
+    for n, piece in enumerate(pieces):
+        say(f"zrzurdesk:{mark}:{n + 1}/{len(pieces)}:{piece}")
+
+
 people = {}
 for file in ("users.cfg", "bans.cfg"):
     for kind, who, rest in re.findall(r"^(ownerid|moderatorid|banid) (\d+) ?(.*)$", (cfg / file).read_text("utf8") if (cfg / file).exists() else "", re.M):
@@ -179,6 +281,8 @@ def command(text):
         # Files hard.php puts there, to be a server that behaves badly.
         if Path("stubborn").exists():
             return say("Not now")
+        if Path("once").exists():
+            return Path("once").unlink()
         if Path("late").exists():
             for one in ("copy by hand.sav", "Log.2.txt"):
                 (identity / one).write_text("made while stopping")
@@ -190,6 +294,23 @@ def command(text):
         os._exit(1)
     if word == "playerlist":
         return say(json.dumps([{"SteamID": i, "OwnerSteamID": "0", "DisplayName": n, "Ping": 23, "Address": "203.0.113.7:51000", "ConnectedSeconds": 754, "VoiationLevel": 0.0, "CurrentLevel": 0.0, "UnspentXp": 0.0, "Health": 87.5} for i, n in online.items()], indent=2, ensure_ascii=False))
+    if word == "serverinfo":
+        if Path("silent").exists():
+            return
+        return say(json.dumps({"Hostname": "A Rust Server", "MaxPlayers": 40, "Players": len(online), "Queued": 0, "Joining": 1, "ReservedSlots": 0, "EntityCount": 41230, "GameTime": time.strftime("%m/%d/%Y %H:%M:%S", time.gmtime()), "Uptime": int(time.time()) - began,
+                               "Map": "Procedural Map", "Framerate": 58.0, "Memory": 3210, "MemoryUsageSystem": 5120, "Collections": 4, "NetworkIn": 4200, "NetworkOut": 90210, "Restarting": False,
+                               "SaveCreatedTime": time.strftime("%m/%d/%Y %H:%M:%S", time.gmtime(began)), "Version": 2590, "Protocol": "2590.281.1"}, indent=2))
+    if word == "zrzurdesk" and isinstance(loaded.get("ZrzurDesk"), tuple):
+        return helper(rest)
+    if word in ("mute", "unmute"):
+        return None if rest in online else say("Player not found")
+    if word == "inventory.giveto":
+        who, item, amount = rest.split()
+        if who not in online:
+            return say("Couldn't find player!")
+        return say("Invalid Item!" if item == "nonsense" else f" [ServerVar] giving {online[who]} {amount} x {item}")
+    if word == "eventschedule.triggerevent":
+        return None if Path("busy").exists() else say(f"[event] assets/some.prefab\nTriggered {rest}")
     if word == "join":
         online[rest.split()[0]] = rest.split()[1]
         return say(f"{rest.split()[1]} joined")

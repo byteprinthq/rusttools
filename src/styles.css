@@ -16,17 +16,17 @@
     --rustt-bad: color-mix(in oklab, var(--destructive) 60%, var(--foreground));
 }
 /* The panel writes some headings and buttons in capitals. Arabic and Chinese have none, and small words are easier to read. */
-.rustt-page :is(button, h2, h3, h4),
-[role='dialog']:has(.rustt-form, .rustt-ask) :is(button, h2, h3) {
+.rustt-page :is(button, label, h2, h3, h4),
+[role='dialog'][data-rusttools] :is(button, label, h2, h3) {
     letter-spacing: normal;
     text-transform: none;
 }
 
-[role='dialog']:has(.rustt-form, .rustt-ask) {
+[role='dialog'][data-rusttools] {
     --rustt-quiet: color-mix(in oklab, var(--muted-foreground) 22%, var(--foreground));
 }
 .rustt-page .input-help,
-[role='dialog']:has(.rustt-form, .rustt-ask) :is(p, .input-help):not(.rustt-wrong) {
+[role='dialog'][data-rusttools] :is(p, .input-help):not(.rustt-wrong) {
     color: var(--rustt-quiet);
 }
 /* The words of a notice stand on the colour of the card, its edge says what it is. */
@@ -55,7 +55,7 @@
     inset-block-start: 0.75rem;
     inset-inline-end: 0.75rem;
 }
-[role='dialog']:has(.rustt-close) h2 {
+[role='dialog'][data-rusttools-close] h2 {
     padding-inline-end: 2rem;
 }
 
@@ -314,6 +314,8 @@ a.rustt-plain {
 }
 .rustt-row {
     display: flex;
+    /* In a long list, which scrolls, the rows keep their height. */
+    flex: none;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
@@ -845,7 +847,7 @@ a.rustt-plain {
 }
 @media (pointer: coarse), (max-width: 1023px) {
     .rustt-page button:not([role='switch'], .rustt-link),
-    [role='dialog']:has(.rustt-form, .rustt-ask) button:not([role='switch'], .rustt-link) {
+    [role='dialog'][data-rusttools] button:not([role='switch'], .rustt-link) {
         min-height: 2.5rem;
     }
     .rustt-link {
@@ -870,4 +872,528 @@ a.rustt-plain {
 /* Some light themes give an empty box the colour of the card. */
 .rustt-ticks input[type='checkbox'] {
     border: 1px solid var(--border);
+}
+
+/* The state of the server, on top of every part */
+.rustt-strip {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.625rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: var(--card);
+}
+.rustt-strip-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.75rem;
+}
+.rustt-strip-line > dl {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.75rem;
+    min-width: 0;
+}
+.rustt-strip dt {
+    color: var(--rustt-quiet);
+    font-size: 0.75rem;
+}
+.rustt-strip dd {
+    font-size: 0.9375rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+.rustt-strip dd .rustt-quiet {
+    font-weight: 400;
+}
+.rustt-strip-state,
+.rustt-helper-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    font-weight: 600;
+}
+.rustt-helper-state {
+    min-height: 0;
+    font-weight: 500;
+}
+.rustt-plain[data-turns] svg {
+    animation: rustt-turn 0.9s linear infinite;
+}
+.rustt-faults li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    min-height: 2.75rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.875rem;
+}
+.rustt-faults p {
+    display: flex;
+    flex: 1 1 16rem;
+    align-items: baseline;
+    gap: 0.625rem;
+    min-width: 0;
+    padding-block: 0.35rem;
+    overflow-wrap: anywhere;
+}
+.rustt-faults .rustt-dot {
+    transform: translateY(-1px);
+}
+
+/* Bars and charts. Charts read from left to right in every language */
+.rustt-meter {
+    display: block;
+    overflow: hidden;
+    width: 100%;
+    max-width: 14rem;
+    height: 0.4rem;
+    margin-top: 0.35rem;
+    border-radius: 0.2rem;
+    background: color-mix(in oklab, var(--foreground) 14%, transparent);
+}
+.rustt-meter > span {
+    display: block;
+    height: 100%;
+    border-radius: 0.2rem;
+    background: var(--primary);
+    transform-origin: left;
+    transition: transform 200ms ease-out;
+}
+:dir(rtl).rustt-meter > span {
+    transform-origin: right;
+}
+.rustt-meter[data-tone='bad'] > span,
+.rustt-meter[data-tone='health'] > span {
+    background: var(--destructive);
+}
+.rustt-meter[data-tone='warn'] > span,
+.rustt-meter[data-tone='food'] > span {
+    background: var(--warning, #d59b36);
+}
+.rustt-meter[data-tone='water'] > span {
+    background: #4f8fc7;
+}
+.rustt-charts {
+    display: grid;
+    gap: 1.5rem 2rem;
+    transition: opacity 140ms ease-out;
+}
+.rustt-charts[aria-busy='true'] {
+    opacity: 0.6;
+}
+@media (min-width: 1000px) {
+    .rustt-charts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+.rustt-chart {
+    min-width: 0;
+}
+.rustt-chart > figcaption,
+.rustt-chart-now {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.1rem 1rem;
+}
+.rustt-chart-now {
+    justify-content: flex-end;
+    font-size: 0.875rem;
+}
+.rustt-chart-field {
+    position: relative;
+    margin-top: 0.4rem;
+}
+.rustt-chart-field > svg {
+    display: block;
+    width: 100%;
+    height: 7.5rem;
+    border-radius: 0.25rem;
+    touch-action: pan-y;
+}
+.rustt-chart-field > svg:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+}
+.rustt-chart-top {
+    position: absolute;
+    top: 0.75rem;
+    left: 0;
+    color: var(--rustt-quiet);
+    font-size: 0.6875rem;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+}
+.rustt-chart-times {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.25rem;
+    color: var(--rustt-quiet);
+    font-size: 0.6875rem;
+    font-variant-numeric: tabular-nums;
+}
+.rustt-chart path {
+    fill: none;
+}
+.rustt-chart-grid {
+    stroke: var(--border);
+}
+.rustt-chart-line {
+    stroke: var(--primary);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.rustt-chart-line[data-line='1'] {
+    stroke: var(--warning, #d59b36);
+}
+.rustt-chart .rustt-chart-area {
+    fill: color-mix(in oklab, var(--primary) 14%, transparent);
+}
+.rustt-chart-at {
+    stroke: var(--foreground);
+    opacity: 0.55;
+}
+.rustt-key-line {
+    display: inline-block;
+    width: 0.75rem;
+    height: 3px;
+    margin-inline-end: 0.35rem;
+    border-radius: 2px;
+    background: var(--primary);
+    vertical-align: middle;
+}
+.rustt-key-line[data-line='1'] {
+    background: var(--warning, #d59b36);
+}
+
+/* People */
+.rustt-person {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    min-height: 3.5rem;
+    padding: 0.5rem 0.25rem;
+    border-bottom: 1px solid var(--border);
+    color: inherit;
+    transition: color 140ms ease-out;
+}
+li:last-child > .rustt-person {
+    border-bottom: 0;
+}
+.rustt-person:hover .rustt-row-name bdi {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.rustt-person:focus-visible {
+    border-radius: 0.375rem;
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+}
+.rustt-person-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1rem;
+}
+.rustt-back svg {
+    width: 1rem;
+    height: 1rem;
+}
+/* With Languages the panel turns the arrows itself. */
+html:not(.langs-rtl) .rustt-back:dir(rtl) svg {
+    transform: scaleX(-1);
+}
+.rustt-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+.rustt-head-text {
+    flex: 1 1 14rem;
+    min-width: 0;
+}
+.rustt-head-name {
+    outline: none;
+    font-size: 1.5rem;
+    font-weight: 600;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+.rustt-id {
+    min-height: 1.75rem;
+    color: var(--rustt-quiet);
+    font-family: var(--font-mono, monospace);
+    font-size: 0.8125rem;
+    cursor: pointer;
+    transition: color 140ms ease-out;
+}
+.rustt-id:hover {
+    color: var(--foreground);
+}
+.rustt-gauge {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    min-height: 3.5rem;
+    padding-block: 0.5rem;
+    border-bottom: 1px solid var(--border);
+}
+.rustt-gauge > :first-child {
+    flex: 1 1 10rem;
+}
+.rustt-with {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 0.75rem 1.5rem;
+}
+
+/* The bag: slots as in the game, the drawings are ours */
+.rustt-bags {
+    --rustt-slot: 3.5rem;
+}
+.rustt-bag-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 2.25rem;
+    margin-bottom: 0.4rem;
+}
+.rustt-bag-top h3 {
+    color: var(--rustt-quiet);
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+.rustt-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, var(--rustt-slot)));
+    gap: 0.3rem;
+    justify-content: start;
+}
+/* The slots read from the left like the game's own, but stand where the page begins. */
+:dir(rtl) > .rustt-grid {
+    justify-content: end;
+}
+.rustt-grid[data-part='wear'] {
+    grid-template-columns: repeat(8, minmax(0, var(--rustt-slot)));
+}
+.rustt-page .rustt-slot {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    min-height: 0;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 0.4rem;
+    background: color-mix(in oklab, var(--foreground) 4%, var(--card));
+    cursor: pointer;
+    transition: border-color 140ms ease-out;
+}
+.rustt-page .rustt-slot[data-empty] {
+    background: none;
+    cursor: default;
+}
+.rustt-slot:not([data-empty]):hover {
+    border-color: var(--muted-foreground);
+}
+.rustt-slot:focus-visible,
+.rustt-id:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+}
+.rustt-thing {
+    --d: color-mix(in oklab, var(--m) 72%, black);
+    --l: color-mix(in oklab, var(--m) 74%, white);
+    --w: #8b6240;
+    flex: none;
+    width: 2.25rem;
+    height: 2.25rem;
+}
+.rustt-slot .rustt-thing {
+    width: 72%;
+    height: 72%;
+}
+.rustt-slot-count {
+    position: absolute;
+    right: 0.25rem;
+    bottom: 0.05rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 3px var(--card), 0 0 3px var(--card);
+}
+.rustt-slot-name {
+    position: absolute;
+    inset-inline: 0.2rem;
+    top: 0.15rem;
+    overflow: hidden;
+    font-size: 0.5625rem;
+    line-height: 1.1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.rustt-slot-wear {
+    position: absolute;
+    inset-block: 0.25rem;
+    left: 0.2rem;
+    overflow: hidden;
+    width: 3px;
+    border-radius: 2px;
+    background: color-mix(in oklab, var(--foreground) 14%, transparent);
+}
+.rustt-slot-wear > span {
+    display: block;
+    height: 100%;
+    background: var(--success, #3fa66a);
+    transform-origin: bottom;
+}
+.rustt-slot-wear[data-tone='some'] > span {
+    background: var(--warning, #d59b36);
+}
+.rustt-slot-wear[data-tone='bad'] > span {
+    background: var(--destructive);
+}
+.rustt-look {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1.25rem;
+}
+.rustt-look > .rustt-thing {
+    width: 4.5rem;
+    height: 4.5rem;
+}
+.rustt-look > dl {
+    flex: 1 1 14rem;
+}
+.rustt-goods {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+    gap: 0.4rem;
+    max-height: 17rem;
+    padding: 2px;
+    overflow-y: auto;
+}
+.rustt-goods button {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    min-height: 3rem;
+    padding: 0.35rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    cursor: pointer;
+    text-align: start;
+    transition: border-color 140ms ease-out;
+}
+.rustt-goods button:hover {
+    border-color: var(--muted-foreground);
+}
+.rustt-goods button[aria-pressed='true'] {
+    border-color: var(--primary);
+    box-shadow: inset 0 0 0 1px var(--primary);
+}
+.rustt-goods button:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+}
+.rustt-goods .rustt-thing {
+    width: 1.75rem;
+    height: 1.75rem;
+}
+.rustt-goods button > span {
+    display: grid;
+    min-width: 0;
+    font-size: 0.875rem;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+.rustt-goods .rustt-quiet {
+    font-size: 0.75rem;
+}
+
+/* The map as a square */
+.rustt-square {
+    width: 100%;
+    max-width: 26rem;
+    margin-block: 0.75rem 0.5rem;
+}
+.rustt-square > svg {
+    display: block;
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: color-mix(in oklab, #4f8fc7 12%, var(--card));
+}
+.rustt-square > svg[data-press] {
+    cursor: crosshair;
+}
+.rustt-square-grid path {
+    fill: none;
+    stroke: color-mix(in oklab, var(--foreground) 12%, transparent);
+}
+.rustt-square-place {
+    fill: var(--rustt-quiet);
+}
+.rustt-square-person {
+    fill: var(--primary);
+}
+.rustt-square-ring {
+    fill: color-mix(in oklab, var(--primary) 26%, transparent);
+}
+
+/* Pictures of plugins */
+.rustt-plugin {
+    justify-content: flex-start;
+}
+.rustt-plugin > .rustt-row-acts {
+    margin-inline-start: auto;
+}
+.rustt-icon {
+    flex: none;
+    align-self: flex-start;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 0.5rem;
+    object-fit: contain;
+}
+.rustt-icon-none {
+    padding: 0.45rem;
+    color: var(--rustt-quiet, var(--muted-foreground));
+    stroke-width: 1.5;
+}
+@media (max-width: 560px) {
+    .rustt-bags {
+        --rustt-slot: 4rem;
+    }
+    .rustt-strip-line > dl {
+        order: 3;
+        flex-basis: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+    .rustt-strip-state {
+        flex: 1;
+    }
+}
+@keyframes rustt-turn {
+    to {
+        transform: rotate(1turn);
+    }
 }

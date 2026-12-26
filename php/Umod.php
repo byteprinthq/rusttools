@@ -32,7 +32,7 @@ final class Umod
     /** By the name of its file, without .cs. Null when it is not there. @return array<string, mixed>|null */
     public function find(string $name): ?array
     {
-        return $this->kept('plugin:'.strtolower($name), 3600, function () use ($name): array {
+        return $this->kept('plugin:'.strtolower($name), 6 * 3600, function () use ($name): array {
             $url = self::AT.rawurlencode($name).'.json';
             $answer = Outside::to($url)->acceptJson()->get($url);
             if ($answer->status() === 404) {
@@ -42,6 +42,51 @@ final class Umod
 
             return ['plugin' => $found !== null && strcasecmp($found['name'], $name) === 0 ? $found : null];
         })['plugin'];
+    }
+
+    /**
+     * What is known about many plugins at once, and a few more that nobody asked for yet, one after the other: umod.org is a guest's house.
+     *
+     * @param  list<string>  $names
+     * @return array{found: array<string, array<string, mixed>|null>, more: bool}
+     */
+    public function many(array $names, int $most = 5, int $seconds = 8): array
+    {
+        $end = microtime(true) + $seconds;
+        $found = [];
+        $more = false;
+        foreach ($names as $name) {
+            $known = Cache::get(self::key('plugin:'.strtolower($name)));
+            if (! is_array($known)) {
+                if ($most <= 0 || microtime(true) > $end) {
+                    $more = true;
+
+                    continue;
+                }
+                $most--;
+                $this->find($name);
+                $known = Cache::get(self::key('plugin:'.strtolower($name)));
+            }
+            $found[$name] = $known['plugin'] ?? null;
+        }
+
+        return ['found' => $found, 'more' => $more];
+    }
+
+    /** Forgets what was asked longer than five minutes ago, so that "look again" really looks. @param list<string> $names */
+    public static function forget(array $names): void
+    {
+        foreach ($names as $name) {
+            $key = self::key('plugin:'.strtolower($name));
+            if (time() - (Cache::get($key)['asked'] ?? 0) > 300) {
+                Cache::forget($key);
+            }
+        }
+    }
+
+    private static function key(string $of): string
+    {
+        return 'rusttools:umod:'.hash('sha256', $of);
     }
 
     /** The code of the newest version, checked against the sum the site gives. @param array<string, mixed> $plugin */
@@ -58,7 +103,7 @@ final class Umod
         }
         if ($plugin['sum'] !== '' && ! hash_equals($plugin['sum'], sha1($answer))) {
             // Perhaps a newer version came out a moment ago: ask again next time.
-            Cache::forget('rusttools:umod:'.hash('sha256', 'plugin:'.strtolower($plugin['name'])));
+            Cache::forget(self::key('plugin:'.strtolower($plugin['name'])));
             throw new Refused('sum');
         }
         throw_unless(str_contains($answer, 'class '), Refused::class, 'umod');
@@ -82,6 +127,7 @@ final class Umod
             'name' => $one['name'], 'title' => (string) ($one['title'] ?? $one['name']), 'about' => mb_substr(strip_tags((string) ($one['description'] ?? '')), 0, 300),
             'author' => (string) ($one['author'] ?? ''), 'version' => (string) ($one['latest_release_version'] ?? ''), 'at' => $one['latest_release_at_atom'] ?? null,
             'downloads' => (int) ($one['downloads'] ?? 0), 'page' => str_starts_with($page, 'https://umod.org/') ? $page : null, 'license' => $one['license'] ?? null,
+            'icon' => is_string($one['icon_url'] ?? null) && Pictures::allowed($one['icon_url']) ? $one['icon_url'] : null,
             'sum' => strtolower((string) ($one['latest_release_version_checksum'] ?? '')),
         ];
     }
@@ -95,7 +141,7 @@ final class Umod
     /** @param callable(): array<string, mixed> $ask @return array<string, mixed> */
     private function kept(string $key, int $seconds, callable $ask): array
     {
-        $key = 'rusttools:umod:'.hash('sha256', $key);
+        $key = self::key($key);
         $known = Cache::get($key);
         if (is_array($known)) {
             return $known;
@@ -106,7 +152,7 @@ final class Umod
             report($problem);
             throw new Refused('umod', 502);
         }
-        Cache::put($key, $answer, $seconds);
+        Cache::put($key, ['asked' => time()] + $answer, $seconds);
 
         return $answer;
     }

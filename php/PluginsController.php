@@ -14,13 +14,16 @@ final class PluginsController
 {
     use Guards;
 
+    /** What Steam wrote down about the game it brought. */
+    private const string MANIFEST = 'appmanifest_258550.acf';
+
     /** Which framework, and what lies in its folder. */
     public function index(Request $request, Server $server): JsonResponse
     {
         $this->may($request, $server, 'view', 'file.read');
         $variable = Place::framework($server);
         $frame = [
-            'umod' => $this->umod(),
+            'umod' => self::asksUmod(),
             'framework' => $variable === null ? null : ['value' => $variable->server_value, 'fixed' => ! Settings::free($variable, $request->user()) || ! $request->user()->can('startup.update', $server)],
         ];
         if (Mods::on($server) === null) {
@@ -35,25 +38,77 @@ final class PluginsController
     {
         $this->may($request, $server, 'view', 'control.console');
 
-        return new JsonResponse(['plugins' => (new Plugins($server))->loaded()]);
+        $loaded = (new Plugins($server))->loaded();
+        Faults::plugins($server, $loaded);
+        // Our helper has its own place on the page.
+        return new JsonResponse(['plugins' => array_values(array_filter($loaded, fn (array $one): bool => $one['file'] !== Helper::NAME && $one['title'] !== 'Zrzur Desk')), 'helper' => collect($loaded)->first(fn (array $one): bool => $one['file'] === Helper::NAME || $one['title'] === 'Zrzur Desk')]);
     }
 
     public function search(Request $request, Server $server, Umod $umod): JsonResponse
     {
         $this->may($request, $server, 'plugins');
-        throw_unless($this->umod(), Refused::class, 'umod_off');
+        throw_unless(self::asksUmod(), Refused::class, 'umod_off');
         $sent = $request->validate(['words' => ['nullable', 'string', 'max:80'], 'page' => ['nullable', 'integer', 'between:1,500']]);
         $found = $umod->search(trim($sent['words'] ?? ''), (int) ($sent['page'] ?? 1));
-        $found['plugins'] = array_map(fn (array $one): array => array_diff_key($one, ['sum' => 0]), $found['plugins']);
+        $pictures = Pictures::of(array_filter(array_column($found['plugins'], 'icon')));
+        $found['plugins'] = array_map(fn (array $one): array => ['icon' => $pictures[$one['icon'] ?? ''] ?? null] + array_diff_key($one, ['sum' => 0]), $found['plugins']);
 
-        return new JsonResponse($found);
+        return new JsonResponse(array_diff_key($found, ['asked' => 0]));
+    }
+
+    /** What umod.org says about all plugins that are here, with their pictures: one question of the page. "more": ask again for the rest. */
+    public function about(Request $request, Server $server, Umod $umod): JsonResponse
+    {
+        $this->may($request, $server, 'view');
+        throw_unless(self::asksUmod(), Refused::class, 'umod_off');
+        $sent = $request->validate(['names' => ['required', 'array', 'list', 'max:300'], 'names.*' => ['string', 'regex:/^\w{1,80}$/D'], 'again' => ['nullable', 'boolean']]);
+        $names = array_values(array_diff($sent['names'], [Helper::NAME]));
+        if ($sent['again'] ?? false) {
+            Umod::forget($names);
+        }
+        ['found' => $found, 'more' => $more] = $umod->many($names);
+        $known = array_filter($found);
+        $pictures = Pictures::of(array_filter(array_column($known, 'icon')));
+        $more = $more || in_array('', $pictures, true);
+
+        return new JsonResponse(['more' => $more, 'asked' => array_keys($found), 'plugins' => (object) array_map(fn (array $one): array => ['icon' => ($pictures[$one['icon'] ?? ''] ?? null) ?: null]
+            + array_intersect_key($one, ['version' => 0, 'author' => 0, 'downloads' => 0, 'at' => 0, 'page' => 0, 'title' => 0]), $known)]);
+    }
+
+    /** Our own helper in the game: put in or renewed by a press, never by itself. */
+    public function helper(Request $request, Server $server): JsonResponse
+    {
+        $this->may($request, $server, 'plugins', 'file.read', 'file.create', 'file.update');
+        (new Plugins($server))->put(Helper::NAME, Helper::code(), false);
+        People::anew($server);
+        $this->log($server, 'helper');
+
+        return new JsonResponse(['helper' => Helper::shown($server)]);
+    }
+
+    /** The file goes for good, with what it counted. */
+    public function helperAway(Request $request, Server $server): JsonResponse
+    {
+        $this->may($request, $server, 'plugins', 'file.read', 'file.delete');
+        $files = new ServerFiles($server);
+        $mods = Mods::on($server, $files) ?? throw new Refused('no_mods');
+        isset($files->in($mods->plugins)[Helper::NAME.'.cs']) && $files->remove("$mods->plugins/".Helper::NAME.'.cs');
+        // It writes its book once more when it is unloaded.
+        if (isset($files->in($mods->data)[Helper::NAME.'.json'])) {
+            sleep(3);
+            $files->remove("$mods->data/".Helper::NAME.'.json');
+        }
+        People::anew($server);
+        $this->log($server, 'helper_away');
+
+        return new JsonResponse(['helper' => Helper::shown($server)]);
     }
 
     /** What umod.org says about one plugin that is here: the page compares the versions. */
     public function newest(Request $request, Server $server, Umod $umod, string $plugin): JsonResponse
     {
         $this->may($request, $server, 'view');
-        throw_unless($this->umod(), Refused::class, 'umod_off');
+        throw_unless(self::asksUmod(), Refused::class, 'umod_off');
         $found = $umod->find($plugin);
 
         return new JsonResponse(['found' => $found !== null, 'version' => $found['version'] ?? null, 'at' => $found['at'] ?? null, 'page' => $found['page'] ?? null, 'author' => $found['author'] ?? null]);
@@ -63,7 +118,7 @@ final class PluginsController
     public function install(Request $request, Server $server, Umod $umod, string $plugin): JsonResponse
     {
         $this->may($request, $server, 'plugins', 'file.read', 'file.create', 'file.update');
-        throw_unless($this->umod(), Refused::class, 'umod_off');
+        throw_unless(self::asksUmod(), Refused::class, 'umod_off');
         $found = $umod->find($plugin) ?? throw new Refused('gone', 404);
         $plugins = new Plugins($server);
         $code = $umod->code($found);
@@ -146,12 +201,23 @@ final class PluginsController
         $value = $request->validate(['value' => ['required', 'in:vanilla,oxide,carbon']])['value'];
         $variable = Place::framework($server) ?? throw new Refused('gone', 404);
         throw_unless(Settings::free($variable, $request->user()), new Refused('fixed', 403, ['name' => $variable->name]));
+        // Oxide changes files of the game, and nothing at a start puts them back: Carbon does not come up on them, and without either Oxide stays.
+        // Without its own list of what is there Steam looks at every file and brings back those that are not the game's.
+        $checks = $value !== 'oxide' && $variable->server_value === 'oxide';
+        if ($checks) {
+            abort_unless($request->user()->can('file.delete', $server), 403);
+            throw_if(Versions::atStart($server) === false, Refused::class, 'oxide_stays');
+            $files = new ServerFiles($server);
+            isset($files->in('steamapps')[self::MANIFEST]) && $files->remove('steamapps/'.self::MANIFEST);
+        }
         $variables->update($server, $variable->id, $value);
+        // What did not load there says nothing about here.
+        Faults::plugins($server, []);
 
-        return new JsonResponse(['value' => $value]);
+        return new JsonResponse(['value' => $value, 'checks' => $checks]);
     }
 
-    private function umod(): bool
+    public static function asksUmod(): bool
     {
         return (bool) (Extensions::settings('rusttools')->get('umod') ?? true);
     }

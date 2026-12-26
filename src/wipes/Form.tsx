@@ -2,6 +2,7 @@ import { Alert, Button, bytesToString, Dialog, Input, Select, Switch, TextArea, 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { refusedFields, stopOf, useApi, type Look, type MapWish, type Plan, type Rule, type Wants, type WipeKind } from '../api';
+import { mark } from '../mark';
 import { Box, Choice, Fact, Field, Pending, Picks, Shut, toWrong, Wrong } from '../ui';
 import { apart, exactly, useWords, weekday } from '../words';
 import { here, zones } from '../zones';
@@ -12,9 +13,9 @@ type Step = 'when' | 'what' | 'map' | 'around' | 'check';
 /** What can be wrong, and on which step its field stands. The names are those of the server, so that its refusals find their field too. */
 const places = {
     'rule.first': 'when', 'rule.time': 'when', 'rule.zone': 'when', 'rule.after': 'when',
-    kinds: 'what',
+    kinds: 'what', patterns: 'what',
     'map.seed': 'map', 'map.size': 'map', 'map.seeds': 'map', 'map.url': 'map',
-    text: 'around', free: 'around',
+    text: 'around', free: 'around', commands: 'around',
 } as const satisfies Record<string, Step>;
 type Place = keyof typeof places;
 type Wrongs = Partial<Record<Place, string>>;
@@ -37,6 +38,12 @@ function seedsOf(text: string): MapWish['seeds'] | null {
     if (!seeds.length || seeds.length > 200 || seeds.some((one) => one.seed === null || one.wrong)) return null;
     return seeds.map(({ seed, size }) => ({ seed: seed!, size }));
 }
+
+const linesOf = (text: string) => text.split('\n').map((line) => line.trim()).filter(Boolean);
+/** The rules of the server, so that a line that cannot be right is said here. */
+const patternsRight = (lines: string[]) => lines.length <= 20 && new Set(lines).size === lines.length && lines.every((one) => one.length <= 120 && /^(data\/)?[^/\\]+$/.test(one) && /[^*?.\s]/.test(one));
+/** Which of these names a pattern means: * is anything, ? one character. */
+export const fits = (patterns: string[], name: string) => patterns.some((one) => new RegExp(`^${one.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`, 'i').test(name));
 
 const today = () => {
     const now = new Date();
@@ -92,11 +99,16 @@ function Steps({ title, kind, plan, look, again, onClose }: { title: string; kin
     const [seed, setSeed] = useState(String(wish.map.seed ?? ''));
     const [size, setSize] = useState(String(wish.map.size ?? ''));
     const [after, setAfter] = useState(String(wish.rule.after ?? 0));
+    const [patterns, setPatterns] = useState((wish.patterns ?? []).join('\n'));
+    const [commands, setCommands] = useState((wish.commands ?? []).join('\n'));
     const [seeds, setSeeds] = useState((wish.map.seeds ?? []).map((one) => [one.seed, one.size].filter(Boolean).join(' ')).join('\n'));
     const set = (some: Partial<Wish>) => setWish((before) => ({ ...before, ...some }));
 
     const names = look.kinds.filter((one) => wish.kinds.includes(one.kind)).flatMap((one) => one.files);
-    const files = [...names, ...look.others.filter((one) => wish.others.includes(one.name))];
+    const more = { patterns: linesOf(patterns), commands: linesOf(commands) };
+    const found = patternsRight(more.patterns) ? look.others.filter((one) => fits(more.patterns, one.name) && !wish.others.includes(one.name)) : [];
+    const foundData = patternsRight(more.patterns) ? (look.data?.files ?? []).filter((one) => !one.locked && !wish.data.includes(one.name) && fits(more.patterns, `data/${one.name}`)).map((one) => ({ name: `data/${one.name}`, size: one.size ?? 0 })) : [];
+    const files = [...names, ...look.others.filter((one) => wish.others.includes(one.name)), ...found, ...foundData];
     const map: MapWish = {
         mode: wish.map.mode,
         ...(wish.map.mode === 'this' ? { seed: seedOf(seed) ?? undefined } : {}),
@@ -109,7 +121,9 @@ function Steps({ title, kind, plan, look, again, onClose }: { title: string; kin
         'rule.first': wish.rule.type === 'biweekly' && !(wish.rule.first && wish.rule.first > '2020-01-01' && wish.rule.first < '2100-01-01' && wish.rule.first.length === 10) && t('when.first_wrong'),
         'rule.time': wish.rule.type !== 'forced' && !wish.rule.time && t('when.time_wrong'),
         'rule.after': wish.rule.type === 'forced' && !afterOf(after) && t('when.after_wrong'),
-        kinds: wish.kinds.length + wish.others.length + wish.data.length === 0 && t('what.wrong'),
+        kinds: wish.kinds.length + wish.others.length + wish.data.length + more.patterns.length === 0 && t('what.wrong'),
+        patterns: more.patterns.length > 0 && !patternsRight(more.patterns) && t('what.patterns_wrong'),
+        commands: (more.commands.length > 5 || more.commands.some((one) => one.length > 200)) && t('form.commands_wrong'),
         'map.seed': map.mode === 'this' && map.seed === undefined && t('map.seed_wrong'),
         'map.size': map.mode !== 'own' && size.trim() !== '' && sizeOf(size) === null && t('map.size_wrong'),
         'map.seeds': map.mode === 'list' && !map.seeds && t('map.seeds_wrong'),
@@ -119,18 +133,18 @@ function Steps({ title, kind, plan, look, again, onClose }: { title: string; kin
     };
     // Said when somebody wants to go on, or at once where something was typed that cannot be right.
     const [tried, setTried] = useState<Step[]>([]);
-    const typed: Partial<Record<Place, boolean>> = { 'rule.first': !!wish.rule.first, 'rule.after': true, 'map.seed': seed.trim() !== '', 'map.size': true, 'map.seeds': seeds.trim() !== '', 'map.url': !!wish.map.url };
-    const entered = JSON.stringify([wish, seed, size, seeds, after]);
+    const typed: Partial<Record<Place, boolean>> = { 'rule.first': !!wish.rule.first, 'rule.after': true, 'map.seed': seed.trim() !== '', 'map.size': true, 'map.seeds': seeds.trim() !== '', 'map.url': !!wish.map.url, patterns: patterns.trim() !== '', commands: true };
+    const entered = JSON.stringify([wish, seed, size, seeds, after, patterns, commands]);
     const [first] = useState(entered);
     const [refused, setRefused] = useState<{ at: string; places: Place[] }>({ at: '', places: [] });
     const refusals: Record<Place, string> = {
         'rule.first': t('when.first_wrong'), 'rule.time': t('when.time_wrong'), 'rule.zone': t('when.zone_wrong'), 'rule.after': t('when.after_wrong'), kinds: t('what.wrong'),
-        'map.seed': t('map.seed_wrong'), 'map.size': t('map.size_wrong'), 'map.seeds': t('map.seeds_wrong'), 'map.url': t('map.url_wrong'), text: t('form.text_wrong'), free: t('stops.backup_gone'),
+        'map.seed': t('map.seed_wrong'), 'map.size': t('map.size_wrong'), 'map.seeds': t('map.seeds_wrong'), 'map.url': t('map.url_wrong'), text: t('form.text_wrong'), free: t('stops.backup_gone'), patterns: t('what.patterns_wrong'), commands: t('form.commands_wrong'),
     };
     // The fields that are on the page; a sentence at another one would not be seen.
     const there: Record<Place, boolean> = {
         'rule.first': wish.rule.type === 'biweekly', 'rule.time': wish.rule.type !== 'forced', 'rule.zone': wish.rule.type !== 'forced', 'rule.after': wish.rule.type === 'forced', kinds: true,
-        'map.seed': map.mode === 'this', 'map.size': map.mode !== 'own', 'map.seeds': map.mode === 'list', 'map.url': map.mode === 'own', text: wish.minutes.length > 0, free: choosing,
+        'map.seed': map.mode === 'this', 'map.size': map.mode !== 'own', 'map.seeds': map.mode === 'list', 'map.url': map.mode === 'own', text: wish.minutes.length > 0, free: choosing, patterns: true, commands: says,
     };
     const wrong: Wrongs = {};
     for (const place of Object.keys(places) as Place[]) {
@@ -144,7 +158,7 @@ function Steps({ title, kind, plan, look, again, onClose }: { title: string; kin
         mutationFn: async () => {
             const { rule: chosenRule, ...rest } = wish;
             const rule = chosenRule.type === 'forced' ? { ...chosenRule, after: Number(after) } : chosenRule;
-            const body = { ...rest, map, seen: [...look.kinds.flatMap((one) => one.files), ...look.others].map((one) => one.name) };
+            const body = { ...rest, ...more, map, seen: [...look.kinds.flatMap((one) => one.files), ...look.others].map((one) => one.name) };
             if (kind === 'now') return api.post('/wipes', { ...body, full: choosing ? 'named' : 'stop', free: choosing ? wish.free : null });
             return plan ? api.put(`/plans/${plan.id}`, { ...body, rule, on: plan.on || plan.note !== null }) : api.post('/plans', { ...body, rule, on: true });
         },
@@ -181,7 +195,7 @@ function Steps({ title, kind, plan, look, again, onClose }: { title: string; kin
 
     return (
         <Box open onClose={onClose} title={title} dirty={entered !== first} busy={send.isPending}>
-            <div className='rustt-form' key={step}>
+            <div ref={mark} className='rustt-form' key={step}>
                 <div>
                     <p className='rustt-quiet'>{t('form.step', { step: place + 1, steps: steps.length })}</p>
                     <h3 ref={top} tabIndex={-1} className='rustt-step-name'>
@@ -200,6 +214,10 @@ function Steps({ title, kind, plan, look, again, onClose }: { title: string; kin
                             </p>
                         )}
                         <What look={look} kind={wish.kind} kinds={wish.kinds} others={wish.others} data={wish.data} onKind={(what) => set({ kind: what, kinds: chosen(what) })} onChange={set} />
+                        <Field label={t('what.patterns')} help={t('what.patterns_about', { star: apart('*'), data: apart('data/') })} wrong={wrong.patterns}>
+                            {(id, about) => <TextArea id={id} aria-describedby={about} dir='ltr' rows={3} value={patterns} placeholder={'Log.*.txt\ndata/Kits*.json'} onChange={(event) => setPatterns(event.target.value)} />}
+                        </Field>
+                        {found.length + foundData.length > 0 && <p className='rustt-quiet'>{t('what.patterns_found', { names: apart([...found, ...foundData].slice(0, 12).map((one) => one.name).join(', ')), count: found.length + foundData.length })}</p>}
                     </>
                 ) : step === 'map' ? (
                     <>
@@ -259,10 +277,15 @@ function Steps({ title, kind, plan, look, again, onClose }: { title: string; kin
                         {kind === 'plan' && wish.backup && (
                             <Choice label={t('form.room_then')} value={wish.full} onChange={(full) => set({ full })} options={(['stop', 'without', 'oldest'] as const).map((full) => ({ value: full, label: t(`form.full_${full}`), about: t(`form.full_${full}_about`), disabled: full === 'oldest' && !deletes }))} />
                         )}
+                        {says && (
+                            <Field label={t('form.commands')} help={t('form.commands_about')} wrong={wrong.commands}>
+                                {(id, about) => <TextArea id={id} aria-describedby={about} dir='ltr' rows={2} value={commands} onChange={(event) => setCommands(event.target.value)} />}
+                            </Field>
+                        )}
                         <Switch checked={wish.start} disabled={look.rights.includes('control.start')} onChange={(start) => set({ start })} label={t('form.start')} description={t('form.start_about')} controlPosition='end' />
                     </>
                 ) : (
-                    <Check wish={wish} map={map} files={files} look={look} now={kind === 'now'} />
+                    <Check commands={more.commands} wish={wish} map={map} files={files} look={look} now={kind === 'now'} />
                 )}
                 {!refused.places.length && <Wrong error={send.error} />}
                 {stopOf(send.error) === 'files' && (
@@ -332,7 +355,7 @@ function When({ rule, after, wrong, onAfter, onChange }: { rule: Rule; after: st
     );
 }
 
-function Check({ wish, map, files, look, now }: { wish: Wish; map: MapWish; files: { name: string; size: number }[]; look: Look; now: boolean }) {
+function Check({ wish, map, files, commands, look, now }: { commands: string[]; wish: Wish; map: MapWish; files: { name: string; size: number }[]; look: Look; now: boolean }) {
     const { t } = useWords();
     const say = useRule();
     const size = map.size ? t('check.size', { size: map.size }) : '';
@@ -386,6 +409,11 @@ function Check({ wish, map, files, look, now }: { wish: Wish; map: MapWish; file
                         <span className='rustt-quiet rustt-line'>{freed ? t('history.freed', { name: apart(freed.name) }) : `${t('form.room_then')}: ${t(`form.full_${wish.full}`)}`}</span>
                     )}
                 </Fact>
+                {commands.length > 0 && (
+                    <Fact name={t('form.commands')}>
+                        <bdi dir='ltr' className='rustt-line'>{commands.join('; ')}</bdi>
+                    </Fact>
+                )}
                 <Fact name={t('form.start')}>{t(wish.start ? 'yes' : 'no')}</Fact>
             </dl>
             <p className='rustt-quiet'>{t('check.kept')}</p>

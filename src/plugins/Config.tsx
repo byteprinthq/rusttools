@@ -7,6 +7,7 @@ import { useApi } from '../api';
 import { Box, Pending, Plain, Shut, Wrong } from '../ui';
 import { apart, useWords } from '../words';
 import { covered, isNumber, less, more, put, read, uncover, wrongLine, type Value } from './json';
+import { mark } from '../mark';
 
 interface File {
     text: string;
@@ -72,7 +73,7 @@ function Edit({ foot, name, file, again, onSaved, onState, onClose }: { foot: HT
     const line = whole ? null : wrongLine(text);
     return (
         <>
-            <div className='rustt-form'>
+            <div ref={mark} className='rustt-form'>
                 <div className='rustt-bar'>
                     <div role='group' aria-label={t('config.view')} className='rustt-picks'>
                         <button type='button' aria-pressed={!raw} disabled={!whole} onClick={() => setRaw(false)}>

@@ -1,14 +1,23 @@
 import { Button, Card, Dialog, Input, Select, toast, useServerPermission } from '@pterodactyl/sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useApi, type People as Lists, type Person, type Player } from './api';
+import { useAddress } from './address';
+import { useApi, type People as Lists, type Person } from './api';
+import { Everybody } from './Everybody';
+import { mark } from './mark';
+import { One } from './One';
 import { Box, Field, isPerson, Pending, Shut, toWrong, Wrong } from './ui';
-import { apart, comma, lasted, number, useWords, when } from './words';
+import { apart, useWords } from './words';
 
-type Act = 'kick' | 'ban' | 'unban' | 'owner' | 'moderator' | 'nothing';
+export type Act = 'kick' | 'ban' | 'unban' | 'owner' | 'moderator' | 'nothing';
 const times = ['60m', '1d', '3d', '7d', '1M'];
 
 export function People() {
+    const [who, open] = useAddress('who');
+    return isPerson(who) ? <One key={who} id={who} back={() => open('')} /> : <All open={open} />;
+}
+
+function All({ open }: { open: (id: string) => void }) {
     const { t } = useWords();
     const api = useApi();
     const console = useServerPermission('control.console');
@@ -17,12 +26,11 @@ export function People() {
     if (!lists.data) return <Pending error={lists.error} again={() => void lists.refetch()} />;
     const { owners, moderators, bans, state } = lists.data;
     const on = state === 'running';
-    const role = (id: string) => (owners.some((one) => one.id === id) ? 'owner' : moderators.some((one) => one.id === id) ? 'moderator' : null);
     const team = [...owners.map((one) => ({ ...one, role: 'owner' })), ...moderators.map((one) => ({ ...one, role: 'moderator' }))];
 
     return (
         <div className='rustt-stack'>
-            {console && <Online on={on} role={role} ask={(act, person) => setAsking({ act, person })} />}
+            <Everybody open={open} />
             <Card
                 className='rustt-team'
                 title={t('people.team')}
@@ -66,60 +74,6 @@ export function People() {
     );
 }
 
-/** Reading the list prints it in the console, so it is asked for by a person and never by a clock. */
-function Online({ on, role, ask }: { on: boolean; role: (id: string) => string | null; ask: (act: Act, person: Player) => void }) {
-    const { t, locale } = useWords();
-    const api = useApi();
-    const list = useQuery({ queryKey: api.key('online'), queryFn: () => api.get<{ players: Player[]; at: string }>('/people/online'), enabled: on, staleTime: 60_000, refetchOnWindowFocus: false, retry: false });
-    const players = list.data?.players ?? [];
-    return (
-        <Card
-            className='rustt-online'
-            title={on && list.data ? t('people.online_count', { count: players.length }) : t('people.online')}
-            actions={
-                on ? (
-                    <Button size='small' isSecondary color='grey' isLoading={list.isFetching} onClick={() => void list.refetch()}>
-                        {t('refresh')}
-                    </Button>
-                ) : undefined
-            }
-        >
-            {!on ? (
-                <p className='rustt-none'>{t('people.off')}</p>
-            ) : !list.data ? (
-                <Pending error={list.isFetching ? null : list.error} again={() => void list.refetch()} />
-            ) : (
-                <>
-                    <p className='rustt-quiet'>{t('people.online_about', { when: when(list.data.at, locale) })}</p>
-                    {players.length === 0 ? (
-                        <p className='rustt-none'>{t('people.nobody')}</p>
-                    ) : (
-                        <ul className='rustt-rows rustt-long'>
-                            {players.map((one) => {
-                                const is = role(one.id);
-                                return (
-                                    <Row key={one.id} person={one} note={[is && t(`people.${is}`), lasted(one.seconds, locale), t('people.ping', { ping: number(one.ping, locale) })].filter((one) => !!one)
-                                        .join(comma(locale))}>
-                                        <Button.Text className='rustt-text' size='small' onClick={() => ask('moderator', one)}>
-                                            {t('people.role')}
-                                        </Button.Text>
-                                        <Button.Text className='rustt-text' size='small' onClick={() => ask('kick', one)}>
-                                            {t('people.kick')}
-                                        </Button.Text>
-                                        <Button.Text className='rustt-text' size='small' onClick={() => ask('ban', one)}>
-                                            {t('people.ban')}
-                                        </Button.Text>
-                                    </Row>
-                                );
-                            })}
-                        </ul>
-                    )}
-                </>
-            )}
-        </Card>
-    );
-}
-
 function Bans({ bans, ask }: { bans: Person[]; ask: (person: Person) => void }) {
     const { t } = useWords();
     const [search, setSearch] = useState('');
@@ -158,7 +112,7 @@ const Row = ({ person, note, children }: { person: { id: string; name: string };
     </li>
 );
 
-function Ask({ act, person, onClose }: { act: Act; person: { id: string; name: string } | null; onClose: () => void }) {
+export function Ask({ act, person, onClose }: { act: Act; person: { id: string; name: string } | null; onClose: () => void }) {
     const { t } = useWords();
     const api = useApi();
     const queries = useQueryClient();
@@ -177,13 +131,14 @@ function Ask({ act, person, onClose }: { act: Act; person: { id: string; name: s
             onClose();
             // The server writes its file a moment after the command.
             setTimeout(() => void queries.invalidateQueries({ queryKey: api.key('people') }), 1500);
-            if (act === 'kick' || act === 'ban') queries.setQueryData<{ players: Player[]; at: string }>(api.key('online'), (old) => old && { ...old, players: old.players.filter((one) => one.id !== id) });
+            for (const one of ['known', 'person']) void queries.invalidateQueries({ queryKey: api.key(one) });
         },
     });
     return (
         <Box open onClose={onClose} title={person ? t(`people.${act}_title`, { name: apart(person.name || person.id) }) : t(act === 'ban' ? 'people.ban' : 'people.add')} description={t(`people.${act}_about`)} dirty={reason.trim() !== '' || (!person && (id + name).trim() !== '')} busy={send.isPending}>
             <form
                 id='rustt-ask'
+                ref={mark}
                 className='rustt-form'
                 onSubmit={(event) => {
                     event.preventDefault();

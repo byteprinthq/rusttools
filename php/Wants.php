@@ -34,6 +34,11 @@ final class Wants
             'map.seeds.*.size' => ['nullable', 'integer', 'between:1000,6000'],
             'map.order' => ['nullable', 'in:turn,chance'],
             'map.url' => ['nullable', 'required_if:map.mode,own', 'string', 'max:500', 'url:http,https', 'regex:/^[^\s"\'\\\\$`<>]+$/D'],
+            // More files by a pattern of one's own (* is anything), and what the console is told before the server stops.
+            'patterns' => ['sometimes', 'array', 'list', 'max:20'],
+            'patterns.*' => ['string', 'distinct', 'max:120', 'regex:~^(data/)?[^/\\\\\x00-\x1f]+$~D', 'regex:/[^*?.\s]/'],
+            'commands' => ['sometimes', 'array', 'list', 'max:5'],
+            'commands.*' => ['string', 'max:200', 'regex:/^[^\x00-\x1f\x7f]*\S[^\x00-\x1f\x7f]*$/D'],
             'minutes' => ['present', 'array', 'list', 'max:10'],
             'minutes.*' => ['integer', 'distinct', 'between:1,1440'],
             'text' => ['nullable', 'required_with:minutes.0', 'string', 'max:200'],
@@ -66,15 +71,20 @@ final class Wants
             'minutes' => $minutes, 'text' => Cfg::clean((string) ($sent['text'] ?? '')), 'backup' => (bool) $sent['backup'], 'start' => (bool) $sent['start'],
             'full' => $sent['full'] ?? 'stop', 'free' => ($sent['full'] ?? '') === 'named' ? $sent['free'] : null,
             'seen' => array_values(array_unique($sent['seen'])),
+            'patterns' => array_values(array_map(trim(...), $sent['patterns'] ?? [])), 'commands' => array_values(array_map(trim(...), $sent['commands'] ?? [])),
         ];
     }
 
     /** The rights of the panel a person needs for this. @param array<string, mixed> $wants @return list<string> */
     public static function rights(array $wants): array
     {
+        if ($wants['restart'] ?? false) {
+            return ['ext.rusttools.updates', 'control.stop', 'control.start', ...($wants['minutes'] !== [] ? ['control.console'] : [])];
+        }
+
         return array_values(array_filter([
             'ext.rusttools.wipe', 'control.stop', 'file.read', 'file.create', 'file.update', 'file.delete',
-            $wants['start'] ? 'control.start' : null, $wants['backup'] ? 'backup.create' : null, $wants['backup'] && in_array($wants['full'] ?? 'stop', ['oldest', 'named'], true) ? 'backup.delete' : null, $wants['minutes'] !== [] ? 'control.console' : null,
+            $wants['start'] ? 'control.start' : null, $wants['backup'] ? 'backup.create' : null, $wants['backup'] && in_array($wants['full'] ?? 'stop', ['oldest', 'named'], true) ? 'backup.delete' : null, $wants['minutes'] !== [] || ($wants['commands'] ?? []) !== [] ? 'control.console' : null,
             ($wants['map']['mode'] ?? 'keep') !== 'keep' || isset($wants['map']['size']) ? 'startup.update' : null,
         ]));
     }

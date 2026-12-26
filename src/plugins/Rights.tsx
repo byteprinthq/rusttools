@@ -2,6 +2,7 @@ import { Alert, Button, Card, Dialog, Input, Select, toast } from '@pterodactyl/
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { stopOf, useApi } from '../api';
+import { mark } from '../mark';
 import { Box, Field, isPerson, Pending, Shut, Sure, toWrong, Wrong } from '../ui';
 import { apart, useWords } from '../words';
 
@@ -119,6 +120,7 @@ export function Rights() {
             >
                 <form
                     id='rustt-ask'
+                    ref={mark}
                     className='rustt-form'
                     onSubmit={(event) => {
                         event.preventDefault();

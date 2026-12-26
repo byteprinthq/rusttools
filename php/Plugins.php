@@ -40,7 +40,8 @@ final class Plugins
         $read = 0;
         $more = false;
         foreach ($this->files->in($this->mods->plugins) as $file) {
-            if ($file['folder'] || ! str_ends_with($file['name'], '.cs')) {
+            // Our helper has its own place on the page.
+            if ($file['folder'] || ! str_ends_with($file['name'], '.cs') || $file['name'] === Helper::NAME.'.cs') {
                 continue;
             }
             $name = substr($file['name'], 0, -3);
@@ -76,9 +77,9 @@ final class Plugins
     }
 
     /** Puts code in the folder. The framework sees the file and loads it by itself. */
-    public function put(string $name, string $code): void
+    public function put(string $name, string $code, bool $keep = true): void
     {
-        if ($this->has($name)) {
+        if ($keep && $this->has($name)) {
             $this->aside($name, true);
         }
         $this->files->folder($this->mods->plugins);

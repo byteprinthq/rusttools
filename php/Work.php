@@ -40,12 +40,7 @@ final class Work implements ShouldQueue
             // A worker that dies runs no catch: the try is counted before the work, so that this step is not tried for ever.
             $tried = "rusttools:tried:$wipe->id:$wipe->step";
             Cache::add($tried, 0, 86400);
-            if (Cache::increment($tried) > 3) {
-                $wipe->forceFill(['status' => 'failed', 'note' => 'stuck', 'finished_at' => now()])->save();
-
-                return;
-            }
-            $wait = $steps->run($wipe);
+            $wait = Cache::increment($tried) > 3 ? $steps->giveUp($wipe) : $steps->run($wipe);
             Cache::forget($tried);
             $wipe->tick++;
             $wipe->save();

@@ -1,38 +1,58 @@
 import { Alert, Button, bytesToString, Card, Input, Select, toast, useServerPermission } from '@pterodactyl/sdk';
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useApi, type Loaded, type Plugin, type Plugins as Data } from '../api';
+import { useApi, type Everybody, type Known, type Loaded, type Plugin, type Plugins as Data } from '../api';
+import { HelperCard } from '../HelperCard';
+import { Restart } from '../Restart';
+import { useDesk } from '../Strip';
 import { Dot, Field, Pending, Sure, Wrong } from '../ui';
-import { apart, useWords } from '../words';
+import { apart, number, useWords } from '../words';
+import { All } from './All';
+import { Icon } from './Icon';
 import { Config } from './Config';
 import { Search } from './Search';
-
-interface Newest {
-    found: boolean;
-    version: string | null;
-    author: string | null;
-    page: string | null;
-}
 
 const tones = { loaded: 'good', unloaded: 'off', failed: 'bad' } as const;
 
 export function Plugins() {
-    const { t, problem } = useWords();
+    const { t, locale, problem } = useWords();
     const api = useApi();
     const queries = useQueryClient();
     const may = useServerPermission('ext.rusttools.plugins');
     const console = useServerPermission('control.console');
     const [search, setSearch] = useState('');
     const [adding, setAdding] = useState(false);
-    const [checking, setChecking] = useState(false);
+    const [all, setAll] = useState(false);
+    const desk = useDesk();
     const [config, setConfig] = useState<string | null>(null);
     const [removing, setRemoving] = useState<string | null>(null);
     const list = useQuery({ queryKey: api.key('plugins'), queryFn: () => api.get<Data>('/plugins') });
     const data = list.data;
     const loaded = useQuery({ queryKey: api.key('loaded'), queryFn: () => api.get<{ plugins: Loaded[] }>('/plugins/loaded'), enabled: console && !!data?.mods && data.plugins.length > 0, retry: false, staleTime: 60_000, refetchOnWindowFocus: false });
-    const newest = useQueries({
-        queries: (checking && data?.umod ? data.plugins : []).map((one) => ({ queryKey: api.key('newest', one.name), queryFn: () => api.get<Newest>(`/plugins/${one.name}/newest`), staleTime: 3_600_000, retry: false })),
+    // One question for all of them. What umod.org was not asked yet comes with the next one, a few at a time.
+    const names = data?.plugins.map((one) => one.name) ?? [];
+    const about = useInfiniteQuery({
+        queryKey: api.key('about', names.join()),
+        queryFn: () => api.post<Known>('/plugins/about', { names }),
+        initialPageParam: 0,
+        getNextPageParam: (last, pages) => (last.more && pages.length < 60 ? pages.length : undefined),
+        enabled: !!data?.umod && !data.more && names.length > 0,
+        staleTime: 3_600_000,
+        refetchOnWindowFocus: false,
+        retry: false,
+    });
+    const { hasNextPage, isFetchingNextPage, fetchNextPage, isError } = about;
+    useEffect(() => {
+        if (!hasNextPage || isFetchingNextPage || isError) return;
+        const later = setTimeout(() => void fetchNextPage(), 700);
+        return () => clearTimeout(later);
+    }, [hasNextPage, isFetchingNextPage, isError, fetchNextPage]);
+    const known = about.data?.pages.at(-1)?.plugins ?? {};
+    const check = useMutation({
+        mutationFn: () => api.post<Known>('/plugins/about', { names, again: true }),
+        onSuccess: (first) => queries.setQueryData(api.key('about', names.join()), { pages: [first], pageParams: [0] }),
+        onError: (error) => toast.error(problem(error)),
     });
     // The server reads a few files per question. The rest comes with the next one.
     const more = data?.more;
@@ -64,32 +84,40 @@ export function Plugins() {
     if (!data) return <Pending error={list.error} again={() => void refetch()} />;
     if (!data.mods) return <NoMods data={data} may={may} />;
 
-    const asked = new Map(checking ? data.plugins.map((one, n) => [one.name, newest[n]] as const) : []);
     const state = (one: Plugin) => loaded.data?.plugins.find((it) => (it.file ? it.file === one.name : it.title === one.title));
     const words = search.trim().toLowerCase();
     const found = data.plugins.filter((one) => `${one.name} ${one.title} ${one.author} ${one.about}`.toLowerCase().includes(words));
     const fresh = (one: Plugin) => {
-        const it = asked.get(one.name)?.data;
-        return it?.found && it.version && one.version && it.version !== one.version ? it.version : null;
+        const it = known[one.name];
+        return it?.version && one.version && newer(it.version, one.version) ? it.version : null;
     };
     const updates = data.plugins.filter(fresh);
-    const done = checking && newest.every((one) => !one.isPending);
+    const done = about.isSuccess && !hasNextPage;
+    const same = (one: Plugin) => sameAuthor(one.author, known[one.name]?.author);
+    const safe = updates.filter(same);
 
     return (
         <div className='rustt-stack'>
             <div className='rustt-bar'>
                 <Input type='search' aria-label={t('look_for')} placeholder={t('look_for')} value={search} onChange={(event) => setSearch(event.target.value)} />
                 {data.umod && data.plugins.length > 0 && (
-                    <Button isSecondary color='grey' isLoading={checking && !done} onClick={() => (checking ? void queries.invalidateQueries({ queryKey: api.key('newest') }) : setChecking(true))}>
+                    <Button isSecondary color='grey' isLoading={check.isPending || about.isFetching} onClick={() => check.mutate()}>
                         {t('plugins.check')}
                     </Button>
                 )}
                 {may && data.umod && <Button onClick={() => setAdding(true)}>{t('plugins.add')}</Button>}
             </div>
             {done && (
-                <p className='rustt-quiet' aria-live='polite'>
-                    {t('plugins.updates', { count: updates.length })} {t('plugins.updates_about')}
-                </p>
+                <div className='rustt-bar'>
+                    <p className='rustt-quiet' aria-live='polite'>
+                        {t('plugins.updates', { count: updates.length })} {t('plugins.updates_about')}
+                    </p>
+                    {may && safe.length > 1 && (
+                        <Button isSecondary onClick={() => setAll(true)}>
+                            {t('plugins.all')}
+                        </Button>
+                    )}
+                </div>
             )}
             <Card
                 className='rustt-plugins'
@@ -111,11 +139,12 @@ export function Plugins() {
                         {found.map((one) => {
                             const is = state(one);
                             const newer = fresh(one);
-                            const it = asked.get(one.name)?.data;
+                            const it = known[one.name];
                             const busy = act.isPending && act.variables.name === one.name;
                             const missing = one.needs.filter((name) => !data.plugins.some((other) => other.name === name));
                             return (
-                                <li key={one.name} className='rustt-row'>
+                                <li key={one.name} className='rustt-row rustt-plugin'>
+                                    <Icon url={it?.icon} />
                                     <div className='rustt-row-text'>
                                         <span className='rustt-row-name'>
                                             {(is || missing.length > 0) && <Dot tone={missing.length ? 'bad' : tones[is!.state]} />}
@@ -135,6 +164,12 @@ export function Plugins() {
                                         <span className='rustt-quiet'>
                                             <bdi dir='ltr'>{one.file}</bdi>
                                             <bdi className='rustt-number'>{bytesToString(one.size)}</bdi>
+                                            {it && <bdi className='rustt-number'>{t('search.downloads', { number: number(it.downloads, locale) })}</bdi>}
+                                            {it?.page && (
+                                                <a className='rustt-link' href={it.page} target='_blank' rel='noreferrer' aria-label={t('search.page', { name: one.title ?? one.name })}>
+                                                    umod.org
+                                                </a>
+                                            )}
                                         </span>
                                         {is?.why && (
                                             <bdi dir='ltr' className='rustt-wrong'>
@@ -142,7 +177,7 @@ export function Plugins() {
                                             </bdi>
                                         )}
                                         {newer && <span className='rustt-new'>{t('plugins.newer', { version: apart(newer) })}</span>}
-                                        {newer && it?.author && one.author && !it.author.toLowerCase().includes(one.author.toLowerCase()) && !one.author.toLowerCase().includes(it.author.toLowerCase()) && (
+                                        {newer && it && !same(one) && (
                                             <span className='rustt-quiet'>{t('plugins.other_author', { name: apart(it.author) })}</span>
                                         )}
                                     </div>
@@ -201,7 +236,9 @@ export function Plugins() {
                     </ul>
                 </Card>
             )}
+            {desk.data && <Ours state={desk.data.state} />}
             {data.framework && <Framework data={data} may={may} />}
+            {all && <All plugins={safe.map((one) => ({ name: one.name, title: one.title ?? one.name, is: one.version!, newest: fresh(one)!, icon: known[one.name]?.icon ?? null }))} onDone={() => again(4000)} onClose={() => setAll(false)} />}
             {adding && <Search folder={data.folder ?? ''} has={new Set(data.plugins.map((one) => one.name))} onChange={() => again(2500)} onClose={() => setAdding(false)} />}
             {config && <Config name={config} onSaved={() => setTimeout(() => again(1), 1500)} onClose={() => setConfig(null)} />}
             <Sure open={removing !== null} onClose={() => setRemoving(null)} title={t('plugins.remove_title', { name: apart(removing ?? '') })} go={t('plugins.remove')} pending={remove.isPending} error={remove.error} onGo={() => remove.mutate(removing!)}>
@@ -209,6 +246,25 @@ export function Plugins() {
             </Sure>
         </div>
     );
+}
+
+/** Versions of plugins are numbers with dots; anything else counts as new when it is another one. */
+export function newer(a: string, b: string): boolean {
+    const [x, y] = [a, b].map((one) => one.split('.').map(Number));
+    if (x!.some(Number.isNaN) || y!.some(Number.isNaN)) return a !== b;
+    for (let n = 0; n < Math.max(x!.length, y!.length); n++) if ((x![n] ?? 0) !== (y![n] ?? 0)) return (x![n] ?? 0) > (y![n] ?? 0);
+    return false;
+}
+
+const sameAuthor = (a: string | null, b: string | undefined) => !!a && !!b && (a.toLowerCase().includes(b.toLowerCase()) || b.toLowerCase().includes(a.toLowerCase()));
+
+/** The helper has its card here too: it is a plugin, but not one of the list. */
+function Ours({ state }: { state: string }) {
+    const api = useApi();
+    const people = useServerPermission('ext.rusttools.people');
+    const reads = useServerPermission('file.read-content');
+    const known = useQuery({ queryKey: api.key('known', 'online', '', 1), queryFn: () => api.get<Everybody>('/known', { show: 'online', page: 1 }), enabled: people && reads });
+    return known.data ? <HelperCard helper={known.data.helper} state={state} /> : null;
 }
 
 function NoMods({ data, may }: { data: Data; may: boolean }) {
@@ -230,10 +286,15 @@ function Framework({ data, may }: { data: Data; may: boolean }) {
     const queries = useQueryClient();
     const now = data.framework!.value;
     const [value, setValue] = useState(now);
+    const [asking, setAsking] = useState(false);
+    const restarts = useServerPermission('ext.rusttools.updates');
+    const desk = useDesk();
     const save = useMutation({
-        mutationFn: () => api.put('/framework', { value }),
-        onSuccess: () => {
-            toast.success(t('mods.saved'));
+        mutationFn: () => api.put<{ checks: boolean }>('/framework', { value }),
+        onSuccess: ({ checks }) => {
+            // It comes with the next start, so that is offered at once.
+            if (restarts && desk.data?.state === 'running') setAsking(true);
+            toast.success(t(checks ? 'mods.saved_checks' : 'mods.saved'));
             void queries.invalidateQueries({ queryKey: api.key('plugins') });
         },
     });
@@ -246,11 +307,12 @@ function Framework({ data, may }: { data: Data; may: boolean }) {
                 </Field>
                 {value !== now && (
                     <Button isLoading={save.isPending} onClick={() => save.mutate()}>
-                        {t('save')}
+                        {t(value === 'vanilla' ? 'save' : 'mods.install')}
                     </Button>
                 )}
             </div>
             <Wrong error={save.error} />
+            {asking && <Restart why={t('mods.restart')} onClose={() => setAsking(false)} />}
             <p className='rustt-links'>
                 <a href='https://docs.oxidemod.com' target='_blank' rel='noreferrer'>
                     Oxide <ExternalLink aria-hidden />

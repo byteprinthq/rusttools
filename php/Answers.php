@@ -82,7 +82,7 @@ final class Answers
      *   03 Broken - Failed to compile: …
      *
      * @param list<string> $lines
-     * @return list<array{file: string|null, title: string|null, state: string, why: string|null}>|null
+     * @return list<array{file: string|null, title: string|null, state: string, why: string|null, version?: string}>|null
      */
     public static function oxidePlugins(array $lines): ?array
     {
@@ -94,8 +94,8 @@ final class Answers
                 $left = (int) $part[1];
             } elseif (str_contains($line, 'No plugins are currently available')) {
                 return [];
-            } elseif ($left !== null && $left > 0 && preg_match('/^\s*\d+ "(.*)" \([^)]*\) by .* - (\S+)\.cs$/', $line, $part) === 1) {
-                $all[] = ['file' => $part[2], 'title' => $part[1], 'state' => 'loaded', 'why' => null];
+            } elseif ($left !== null && $left > 0 && preg_match('/^\s*\d+ "(.*)" \(([^)]*)\) by .* - (\S+)\.cs$/', $line, $part) === 1) {
+                $all[] = ['file' => $part[3], 'title' => $part[1], 'state' => 'loaded', 'why' => null, 'version' => $part[2]];
                 $left--;
             } elseif ($left !== null && $left > 0 && preg_match('/^\s*\d+ (\S+) - (.*)$/', $line, $part) === 1) {
                 $all[] = ['file' => $part[1], 'title' => null, 'state' => $part[2] === 'Unloaded' ? 'unloaded' : 'failed', 'why' => $part[2] === 'Unloaded' ? null : mb_substr($part[2], 0, 500)];
@@ -110,7 +110,7 @@ final class Answers
      * Three tables: what runs (by title), "unloaded plugins (n)" and "failed plugins (n)" (by file).
      *
      * @param list<string> $lines
-     * @return list<array{file: string|null, title: string|null, state: string, why: string|null}>|null
+     * @return list<array{file: string|null, title: string|null, state: string, why: string|null, version?: string}>|null
      */
     public static function carbonPlugins(array $lines): ?array
     {
@@ -123,8 +123,8 @@ final class Answers
             } elseif ($part !== null && preg_match('/^\s*\*\s+(unloaded|failed) plugins \(([\d,.\s]+)\)/', $line, $found) === 1) {
                 $part = $found[1];
                 $left = (int) preg_replace('/\D/', '', $found[2]);
-            } elseif ($part === 'loaded' && preg_match('/^\s+(\S.*?)\s{2,}(\S.*?)\s{2,}v\d\S*/', $line, $found) === 1) {
-                $all[] = ['file' => null, 'title' => $found[1], 'state' => 'loaded', 'why' => null];
+            } elseif ($part === 'loaded' && preg_match('/^\s+(\S.*?)\s{2,}(\S.*?)\s{2,}v(\d\S*)/', $line, $found) === 1) {
+                $all[] = ['file' => null, 'title' => $found[1], 'state' => 'loaded', 'why' => null, 'version' => $found[3]];
             } elseif ($part === 'unloaded' && preg_match('/^\s+(\S+)\.cs\s*$/', $line, $found) === 1) {
                 $all[] = ['file' => $found[1], 'title' => null, 'state' => 'unloaded', 'why' => null];
             } elseif ($part === 'failed' && preg_match('/^\s+(\S+)\.cs\s+(\d+:\d+)?\s*(.*)$/', $line, $found) === 1) {

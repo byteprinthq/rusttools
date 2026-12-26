@@ -313,7 +313,10 @@ try {
     $is('history', 200, $ask($viewer, 'GET', '/wipes'));
 
     // Carbon says the same in other words.
-    $is('framework', 200, $ask($admin, 'PUT', '/framework', ['value' => 'carbon']));
+    $files->createDirectory('steamapps', '/');
+    $files->putContent('/steamapps/appmanifest_258550.acf', 'x');
+    $is('from Oxide to Carbon', [200, true], [$ask($admin, 'PUT', '/framework', ['value' => 'carbon']), $json('checks')]);
+    $is('Steam looks at every file next time', false, in_array('appmanifest_258550.acf', $names('steamapps'), true));
     $server = $server->fresh();
     Daemon::server($server)->power('restart');
     sleep(4);
@@ -333,6 +336,10 @@ try {
     $is('every action is in the log', true, DB::table('activity_logs')->where('event', 'like', 'server:rusttools.%')->distinct()->count('event') >= 18);
     $is('clear', 0, Artisan::call('rusttools:clear', ['--force' => true]));
     $is('cleared', false, in_array('.rusttools', $names('/'), true));
+} catch (Throwable $problem) {
+    // Without this the end below would call an exception a success.
+    echo "WRONG ", $problem, "\n";
+    $wrong++;
 } finally {
     $done();
 }

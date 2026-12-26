@@ -33,7 +33,7 @@ final class WipesController
             'limits' => ['wipes' => $most = Limits::wipes($server), 'wiped' => $most > 0 ? Limits::wiped($server) : 0, 'plans' => Limits::plans($server), 'free' => Limits::free($server)],
             'plans' => Plan::query()->where('server_id', $server->id)->orderBy('id')->get()->map(fn (Plan $plan): array => $plan->shown()),
             'running' => Wipe::runningOn($server)?->shown(),
-            'history' => Wipe::query()->where('server_id', $server->id)->where('status', '!=', 'running')->latest('id')->limit(30)->get()->map(fn (Wipe $wipe): array => $wipe->shown()),
+            'history' => Wipe::query()->where('server_id', $server->id)->where('status', '!=', 'running')->where('kind', '!=', 'restart')->latest('id')->limit(30)->get()->map(fn (Wipe $wipe): array => $wipe->shown()),
         ]);
     }
 
@@ -106,7 +106,7 @@ final class WipesController
     {
         $sent = $request->validate(['backup' => ['required', 'boolean'], 'start' => ['required', 'boolean'], 'seen' => ['present', 'array', 'list', 'max:2000'], 'seen.*' => ['string', 'max:255']]);
         $old = $this->wipe($request, $server, $wipe);
-        $wants = ['minutes' => [], 'text' => '', 'backup' => $sent['backup'], 'full' => 'stop', 'free' => null, 'start' => $sent['start'], 'seen' => $sent['seen']] + (isset($old->data['was']) ? [] : ['map' => ['mode' => 'keep']]) + $old->wants;
+        $wants = ['minutes' => [], 'text' => '', 'backup' => $sent['backup'], 'full' => 'stop', 'free' => null, 'start' => $sent['start'], 'seen' => $sent['seen'], 'patterns' => [], 'commands' => []] + (isset($old->data['was']) ? [] : ['map' => ['mode' => 'keep']]) + $old->wants;
         $this->allowed($request, $server, $wants);
         $user = $request->user();
 
@@ -172,7 +172,7 @@ final class WipesController
         $one = $this->wipe($request, $server, $wipe);
         throw_unless($one->status === 'running' && $one->cancellable(), Refused::class, 'late');
         Wipe::query()->whereKey($one->id)->update(['cancel' => true]);
-        $this->log($server, 'cancel');
+        $this->log($server, $one->kind === 'restart' ? 'cancel_restart' : 'cancel');
 
         return new JsonResponse(['running' => ['cancelling' => true] + $one->shown()]);
     }
@@ -288,9 +288,11 @@ final class WipesController
 
     private function wipe(Request $request, Server $server, int $id): Wipe
     {
-        $this->may($request, $server, 'wipe');
+        $wipe = Wipe::query()->where('server_id', $server->id)->find($id);
+        // Whoever may restart for an update may call that off, and nothing else here.
+        $this->may($request, $server, $wipe?->kind === 'restart' ? 'updates' : 'wipe');
 
-        return Wipe::query()->where('server_id', $server->id)->findOrFail($id);
+        return $wipe ?? abort(404);
     }
 
     /** @param callable(): Wipe $begin */

@@ -6,6 +6,7 @@ import { Box, Dot, Pending, Shut, Sure, Wrong } from '../ui';
 import { apart, exactly, useWords, when } from '../words';
 import { Calendar, type Day } from './Calendar';
 import { Form } from './Form';
+import { mark } from '../mark';
 import { Progress } from './Progress';
 import { useRule } from './rule';
 
@@ -248,7 +249,7 @@ function Today({ plan, onClose }: { plan: Plan; onClose: () => void }) {
     const look = useQuery({ queryKey: api.key('today', plan.id), queryFn: () => api.get<{ files: Moved[]; left: string[] }>(`/plans/${plan.id}/look`), gcTime: 0, staleTime: 0 });
     return (
         <Box open onClose={onClose} title={t('plans.look')} description={t('plans.look_about')}>
-            <div className='rustt-form'>
+            <div ref={mark} className='rustt-form'>
                 {!look.data ? (
                     <Pending error={look.isFetching ? null : look.error} again={() => void look.refetch()} />
                 ) : (
@@ -291,7 +292,7 @@ function Back({ wipe, onClose }: { wipe: Wipe; onClose: () => void }) {
     });
     return (
         <Box open busy={go.isPending} onClose={onClose} title={t('back.title')} description={t('back.about', { when: exactly(wipe.finished ?? wipe.due, locale) })}>
-            <div className='rustt-form'>
+            <div ref={mark} className='rustt-form'>
                 <Alert type='info'>{t('back.keeps')}</Alert>
                 {!look.data ? (
                     <Pending error={look.isFetching ? null : look.error} again={() => void look.refetch()} />

@@ -120,14 +120,17 @@ foreach ([['HOSTNAME', 'A Rust Server', 'required|string|max:60', true], ['MAX_P
 }
 $place = Allocation::query()->forceCreate(['node_id' => Node::query()->value('id'), 'ip' => '127.0.0.1', 'ip_alias' => 'rustt-test', 'port' => 47871]);
 $server = null;
-$done = function () use (&$wrong, &$asked, &$before, $clean, $argv): never {
+$done = function () use (&$wrong, &$asked, &$settled, $clean, $argv): never {
     DB::table('extension_settings')->where('extension', 'rusttools')->delete();
-    $before === [] || Extensions::settings('rusttools')->setMany($before);
+    $settled === [] || Extensions::settings('rusttools')->setMany($settled);
     ($argv[1] ?? '') === 'keep' || $clean();
     echo $wrong === 0 ? "All $asked right.\n" : "$wrong of $asked wrong.\n";
     exit($wrong === 0 ? 0 : 1);
 };
-$before = Extensions::settings('rusttools')->all();
+// Not a name the tests use for something of theirs: what stands in it is written into the panel at the end.
+$settled = Extensions::settings('rusttools')->all();
+// Whatever the panel has set, the tests count from what the extension comes with.
+Extensions::settings('rusttools')->setMany(['copies' => 2, 'days' => 30]);
 set_exception_handler(function (Throwable $problem) use (&$wrong, $done): void {
     echo $problem, "\n";
     $wrong++;
@@ -159,6 +162,6 @@ $giveRights = function (string $folder) use ($files): void {
 };
 $state = fn (): string => (string) (json_decode((string) json_encode(Daemon::server($server)->details()), true)['state'] ?? '');
 $told = fn (): array => explode("\n", trim((string) rescue(fn () => $files->getContent('/commands.txt'), '', false)));
-foreach ([[$full, ['control.console', 'control.start', 'control.stop', 'backup.create', 'backup.delete', 'file.read', 'file.read-content', 'file.create', 'file.update', 'file.delete', 'startup.update', ...array_map(fn ($r) => "ext.rusttools.$r", ['view', 'wipe', 'plugins', 'permissions', 'settings', 'people', 'quick'])]], [$viewer, ['file.read', 'ext.rusttools.view']]] as [$user, $rights]) {
+foreach ([[$full, ['control.console', 'control.start', 'control.stop', 'backup.create', 'backup.delete', 'file.read', 'file.read-content', 'file.create', 'file.update', 'file.delete', 'startup.update', ...array_map(fn ($r) => "ext.rusttools.$r", ['view', 'wipe', 'plugins', 'permissions', 'settings', 'people', 'quick', 'bodies', 'addresses', 'events', 'updates'])]], [$viewer, ['file.read', 'ext.rusttools.view']]] as [$user, $rights]) {
     Subuser::query()->forceCreate(['user_id' => $user->id, 'server_id' => $server->id, 'permissions' => ['websocket.connect', ...$rights]]);
 }

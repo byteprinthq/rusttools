@@ -42,6 +42,10 @@ try {
         $is('runs again', true, $until(fn (): bool => $state() === 'running', 60));
         sleep(4);
     }
+} catch (Throwable $problem) {
+    // Without this the end below would call an exception a success.
+    echo "WRONG ", $problem, "\n";
+    $wrong++;
 } finally {
     $done();
 }

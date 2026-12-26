@@ -107,7 +107,7 @@ final class Steps
             if (isset($wipe->data['away'])) {
                 // The time without a node does not count against the server.
                 $gone = time() - $wipe->data['away'];
-                $later = array_map(fn (int $at): int => $at + $gone, array_intersect_key($wipe->data, ['stopping' => 0, 'since' => 0, 'starting' => 0]));
+                $later = array_map(fn (int $at): int => $at + $gone, array_intersect_key($wipe->data, ['stopping' => 0, 'since' => 0, 'starting' => 0, 'said_again' => 0]));
                 $this->remember($wipe, ['away' => null] + ($wipe->step === $step ? $later : []));
             }
 
@@ -132,6 +132,27 @@ final class Steps
         } finally {
             Auth::forgetGuards();
         }
+    }
+
+    /** The same step has ended the worker again and again. It is not tried for ever: what was moved goes back, in a step with tries of its own. @return int seconds to wait */
+    public function giveUp(Wipe $wipe): int
+    {
+        $server = $wipe->server();
+        if ($server === null) {
+            return self::NEXT;
+        }
+        $this->server = $server;
+        if (in_array($wipe->step, self::AFTER, true)) {
+            return $this->finish($wipe, 'unseen');
+        }
+        if ($wipe->step === 'mend') {
+            return $this->stuck($wipe);
+        }
+        $this->remember($wipe, ['end' => ['status' => 'failed', 'note' => 'refused'], 'mending' => time(), 'again' => 0, 'away' => null]);
+        $wipe->steps = array_values(array_unique([...$wipe->steps, 'mend']));
+        $wipe->step = 'mend';
+
+        return self::NEXT;
     }
 
     /** @return array{int, string}|null when the step of now is given up, and what comes then */
@@ -207,6 +228,9 @@ final class Steps
         if (! isset($wipe->data['saving']) && $this->console->state() === 'running') {
             $this->remember($wipe, ['saving' => true]);
             $wipe->save();
+            foreach ($wipe->wants['commands'] ?? [] as $command) {
+                rescue(fn () => $this->console->say($command), report: false);
+            }
             rescue(fn () => $this->console->say('server.save'), report: false);
 
             return self::WAIT * 2;
@@ -215,8 +239,14 @@ final class Steps
             $word = trim((string) $this->server->egg->inherit_config_stop);
             $own = $word !== '' && $word[0] !== '^';
             $own ? $this->console->say($word) : $this->power->send($this->server, 'stop');
-            $this->remember($wipe, ['stopping' => time(), 'was_running' => true, 'by_node' => $own ? null : time()]);
+            $this->remember($wipe, ['stopping' => time(), 'was_running' => true, 'said_again' => null, 'by_node' => $own ? null : time()]);
             $wipe->save();
+        } elseif (! isset($wipe->data['by_node']) && time() - ($wipe->data['said_again'] ?? $wipe->data['stopping']) >= 60) {
+            // Two lines that arrive together become one for the usual image, and then nobody understood the word: seen on a real server.
+            $word = trim((string) $this->server->egg->inherit_config_stop);
+            $this->remember($wipe, ['said_again' => time()]);
+            $wipe->save();
+            $word !== '' && $word[0] !== '^' && rescue(fn () => $this->console->say($word), report: false);
         }
         // A server that is killed while it saves may lose what the way back needs. So: say so, and leave it to the person.
         throw_if(time() - $wipe->data['stopping'] > self::STOP + (isset($wipe->data['by_node']) ? 120 : 0), Refused::class, 'stop');
@@ -253,6 +283,8 @@ final class Steps
                 };
                 throw_if($goes === null || $room->over > 0, Refused::class, 'backup_full');
             }
+            // A node that is away just now is waited for, as in every other step. Asked for a backup then, the panel would only write down a failed one.
+            $this->console->state();
             $name = 'Before wipe '.$wipe->id.', '.now()->format('Y-m-d H:i').' UTC';
             $this->remember($wipe, ['backup_name' => $name, 'since' => time(), 'frees' => $goes === null ? null : ['uuid' => $goes->uuid, 'name' => $goes->name]]);
             $wipe->save();
@@ -301,7 +333,7 @@ final class Steps
         // Somebody may have started it again during a long backup.
         if ($this->console->state() !== 'offline') {
             throw_if(($wipe->data['restarted'] ?? 0) > 0, Refused::class, 'started');
-            $this->remember($wipe, ['restarted' => 1, 'stopping' => null, 'saving' => null, 'by_node' => null]);
+            $this->remember($wipe, ['restarted' => 1, 'stopping' => null, 'said_again' => null, 'saving' => null, 'by_node' => null]);
             $wipe->step = 'stop';
 
             return self::NEXT;
@@ -380,6 +412,10 @@ final class Steps
     private function map(Wipe $wipe): int
     {
         if (! isset($wipe->data['was'])) {
+            // Started by hand just now: then it makes its world with the map from before, and whoever looks has to know.
+            if ($this->console->state() !== 'offline') {
+                $this->remember($wipe, ['early' => true]);
+            }
             $now = $this->map->now($this->server);
             $this->remember($wipe, ['was' => $this->map->remember($this->server), 'from' => array_intersect_key($now, ['seed' => 0, 'size' => 0, 'url' => 0])]);
             if ($wipe->kind !== 'back') {
@@ -412,7 +448,7 @@ final class Steps
         $state = $this->console->state();
         $since = time() - $wipe->data['starting'];
         if ($state === 'running') {
-            return $this->finish($wipe, null);
+            return $this->finish($wipe, isset($wipe->data['early']) ? 'early' : null);
         }
         if ($state === 'offline' && ($since > 60 || ($wipe->data['seen'] ?? false))) {
             return $this->finish($wipe, 'crashed');
@@ -440,13 +476,15 @@ final class Steps
     {
         $kept = array_filter($wipe->data['moves'] ?? [], fn (array $one): bool => $one['part'] === 1) !== [];
         $wipe->forceFill(['status' => 'done', 'note' => $note, 'kept' => $kept, 'finished_at' => now()]);
-        Activity::event('server:rusttools.'.($wipe->kind === 'back' ? 'back' : 'wipe'))->subject($this->server)->property(['kind' => $wipe->kind, 'count' => count($wipe->data['moves'] ?? []), 'seed' => $wipe->data['to']['seed'] ?? null])->log();
+        Activity::event('server:rusttools.'.match ($wipe->kind) { 'back' => 'back', 'restart' => 'restart', default => 'wipe' })->subject($this->server)->property(['kind' => $wipe->kind, 'count' => count($wipe->data['moves'] ?? []), 'seed' => $wipe->data['to']['seed'] ?? null])->log();
         if ($wipe->kind === 'back') {
             Wipe::query()->whereKey($wipe->data['of'])->update(['kept' => false]);
             rescue(fn () => $this->files->remove(ServerFiles::OURS.'/wipes/'.$wipe->data['of']));
         }
         $wipe->save();
         rescue(fn () => Tidy::server($this->server), report: false);
+        // The page shows seed and size out of this.
+        Cache::forget("rusttools:map:{$this->server->id}");
 
         return self::NEXT;
     }
@@ -467,9 +505,20 @@ final class Steps
         ['status' => $status, 'note' => $note] = $wipe->data['end'];
         try {
             if (isset($wipe->data['moves'])) {
+                $back = fn (int $part): array => array_values(array_map(fn (array $one): array => ['from' => $one['to'], 'to' => $one['from']], array_filter($wipe->data['moves'], fn (array $one): bool => $one['part'] === $part)));
+                if ($this->meanwhile([...$back(2), ...$back(1)])) {
+                    // Nothing may be put under a running world, and nothing over a new one. The old files wait, as after any wipe.
+                    throw_if($wipe->kind === 'back', \RuntimeException::class, 'The server was started in between.');
+                    $aside = $this->files->names(array_column($back(1), 'from'));
+                    $this->remember($wipe, ['moves' => array_values(array_filter($wipe->data['moves'], fn (array $one): bool => in_array($one['to'], $aside, true)))]);
+                    if (($wipe->data['was_running'] ?? false) && $this->console->state() === 'offline') {
+                        $this->power->send($this->server, 'start');
+                    }
+
+                    return $this->finish($wipe, 'meanwhile');
+                }
                 foreach ([2, 1] as $part) {
-                    $moves = array_filter($wipe->data['moves'], fn (array $one): bool => $one['part'] === $part);
-                    $this->carry(array_values(array_map(fn (array $one): array => ['from' => $one['to'], 'to' => $one['from']], $moves)));
+                    $this->carry($back($part));
                 }
                 if (isset($wipe->data['was'])) {
                     $this->map->restore($this->server, $wipe->data['was']);
@@ -486,11 +535,8 @@ final class Steps
                 return self::isAway($problem) ? 30 : self::WAIT * $again;
             }
             report($problem);
-            // Some files may still wait in the folder of this wipe. The page says so and lets a person try again.
-            $wipe->forceFill(['status' => 'failed', 'note' => 'stuck', 'kept' => isset($wipe->data['moves']), 'finished_at' => now()]);
-            Activity::event('server:rusttools.failed')->subject($this->server)->property(['kind' => $wipe->kind])->log();
 
-            return self::NEXT;
+            return $this->stuck($wipe);
         }
         $wipe->forceFill(['status' => $status, 'note' => $note, 'kept' => false, 'finished_at' => now()]);
         if ($status === 'failed') {
@@ -498,6 +544,28 @@ final class Steps
         }
 
         return self::NEXT;
+    }
+
+    /** Some files may still wait in the folder of this wipe. The page says so and lets a person try again. */
+    private function stuck(Wipe $wipe): int
+    {
+        $wipe->forceFill(['status' => 'failed', 'note' => 'stuck', 'kept' => isset($wipe->data['moves']), 'finished_at' => now()]);
+        Activity::event('server:rusttools.failed')->subject($this->server)->property(['kind' => $wipe->kind])->log();
+
+        return self::NEXT;
+    }
+
+    /**
+     * Whether somebody started the server after files had been moved: it runs, or it made new ones with the same names.
+     *
+     * @param list<array{from: string, to: string}> $moves the way back
+     */
+    private function meanwhile(array $moves): bool
+    {
+        $away = $this->files->names(array_column($moves, 'from'));
+        $open = array_values(array_filter($moves, fn (array $one): bool => in_array($one['from'], $away, true)));
+
+        return $open !== [] && ($this->console->state() !== 'offline' || $this->files->names(array_column($open, 'to')) !== []);
     }
 
     /** @param array<string, mixed> $facts */

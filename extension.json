@@ -1,11 +1,11 @@
 {
   "id": "rusttools",
   "name": "Tools for Rust",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "author": "Zrzur",
   "license": "PolyForm-Perimeter-1.0.0",
   "icon": "art/icon.png",
-  "description": "Wipes by plan and at once, plugins, settings, people and quick actions for Rust servers.",
+  "description": "The control desk of a Rust server: wipes, updates, people, plugins, figures and settings.",
   "provider": "ToolsforRust\\ToolsforRustProvider",
   "autoload": { "ToolsforRust\\": "php/" },
   "requires": { "panel": "^2.0", "php": "^8.3", "sdk": "^2.0" },

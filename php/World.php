@@ -17,7 +17,7 @@ final class World
     /** kind => [part of the server, patterns, chosen for these wipes]; # is a number, @ the name of the map */
     public const array KINDS = [
         'world' => ['map', ['@.map', '@.#.map', '@.sav', '@.#.sav', '@.sav.#', '@.#.sav.#'], ['map', 'both', 'all']],
-        'paths' => ['map', ['*.navmesh', '*_occlusion_*.dat'], ['map', 'both', 'all']],
+        'paths' => ['map', ['*.navmesh', '*_occlusion_*.dat', '*_oceanpatrol_*.dat'], ['map', 'both', 'all']],
         'signs' => ['map', ['sv.files.#.db'], ['map', 'both', 'all']],
         'states' => ['map', ['player.states.#.db'], ['all']],
         'teams' => ['map', ['relationship.#.db'], ['all']],

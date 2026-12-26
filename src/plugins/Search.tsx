@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { useApi, type Offered } from '../api';
 import { Box, Pending, Shut, Wrong } from '../ui';
 import { apart, number, useWords, when } from '../words';
+import { Icon } from './Icon';
+import { mark } from '../mark';
 
 interface Found {
     plugins: Offered[];
@@ -36,7 +38,7 @@ export function Search({ has, folder, onChange, onClose }: { has: Set<string>; f
     const data = list.data;
     return (
         <Box open onClose={onClose} title={t('search.title')} description={t('search.about')}>
-            <div className='rustt-form'>
+            <div ref={mark} className='rustt-form'>
                 <Input type='search' autoFocus aria-label={t('search.words')} placeholder={t('search.words')} maxLength={80} onChange={(event) => look(event.target.value)} />
                 <p className='rustt-quiet'>{t('search.goes', { folder: apart(folder) })}</p>
                 {missing.length > 0 && (
@@ -58,7 +60,8 @@ export function Search({ has, folder, onChange, onClose }: { has: Set<string>; f
                 ) : (
                     <ul className='rustt-rows rustt-found' aria-busy={list.isPlaceholderData}>
                         {data.plugins.map((one) => (
-                            <li key={one.name} className='rustt-row'>
+                            <li key={one.name} className='rustt-row rustt-plugin'>
+                                <Icon url={one.icon} />
                                 <div className='rustt-row-text'>
                                     <span className='rustt-row-name'>
                                         <bdi>{one.title}</bdi>

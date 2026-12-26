@@ -31,10 +31,15 @@ final readonly class Mods
         if ($chosen === 'oxide') {
             return self::oxide();
         }
+        // Back to the plain game: the folders of before stay, and nothing in them runs. Only an egg that brings nothing at its start leaves Oxide in the game.
+        $plain = $chosen === 'vanilla';
+        if ($plain && Versions::atStart($server) !== false) {
+            return null;
+        }
         $root = ($files ?? new ServerFiles($server))->in('/');
 
         return match (true) {
-            isset($root['carbon']) => self::carbon(),
+            isset($root['carbon']) && ! $plain => self::carbon(),
             isset($root['oxide']) => self::oxide(),
             default => null,
         };

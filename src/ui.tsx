@@ -1,6 +1,7 @@
 import { Button, cn, Dialog, Spinner } from '@pterodactyl/sdk';
 import { X } from 'lucide-react';
-import { createContext, useContext, useEffect, useId, useState, type ButtonHTMLAttributes, type ComponentProps, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useState, type ComponentProps, type ReactNode } from 'react';
+import { mark, shuts } from './mark';
 import { useWords } from './words';
 
 /** Loading and "did not work", the same everywhere. */
@@ -33,7 +34,7 @@ export const Wrong = ({ error }: { error: unknown }) => {
 export const Dot = ({ tone }: { tone: 'good' | 'bad' | 'warn' | 'busy' | 'off' }) => <span aria-hidden className={cn('rustt-dot', `rustt-dot-${tone}`)} />;
 
 /** A button that is only its sign, without a box around it. */
-export const Plain = ({ label, className, ...rest }: { label: string } & ButtonHTMLAttributes<HTMLButtonElement>) => (
+export const Plain = ({ label, className, ...rest }: { label: string } & ComponentProps<'button'>) => (
     <button type='button' aria-label={label} title={label} className={cn('rustt-plain', className)} {...rest} />
 );
 
@@ -55,7 +56,7 @@ export function Box({ children, dirty, busy, onClose, ...rest }: ComponentProps<
         <Leave.Provider value={leave}>
             <Dialog hideCloseIcon {...rest} onClose={leave}>
                 {children}
-                <Plain label={t('close')} className='rustt-close' disabled={busy} onClick={leave}>
+                <Plain ref={shuts} label={t('close')} className='rustt-close' disabled={busy} onClick={leave}>
                     <X aria-hidden />
                 </Plain>
                 <Sure
@@ -87,17 +88,17 @@ export function Shut({ busy }: { busy?: boolean }) {
 }
 
 /** A question before something that cannot be taken back. The one of the panel says "Cancel" in every language. */
-export function Sure({ open, title, go, stay, pending, error, onClose, onGo, children }: { open: boolean; title: string; go: string; stay?: string; pending?: boolean; error?: unknown; onClose: () => void; onGo: () => void; children: ReactNode }) {
+export function Sure({ open, calm, title, go, stay, pending, error, onClose, onGo, children }: { open: boolean; calm?: boolean; title: string; go: string; stay?: string; pending?: boolean; error?: unknown; onClose: () => void; onGo: () => void; children: ReactNode }) {
     const { t } = useWords();
     return (
         <Dialog hideCloseIcon open={open} title={title} preventExternalClose={pending} onClose={onClose}>
-            <span className='rustt-ask'>{children}</span>
+            <span ref={mark} className='rustt-ask'>{children}</span>
             <Wrong error={error} />
             <Dialog.Footer>
                 <Button isSecondary color='grey' disabled={pending} onClick={onClose}>
                     {stay ?? t('cancel')}
                 </Button>
-                <Button color='red' isLoading={pending} onClick={onGo}>
+                <Button color={calm ? 'primary' : 'red'} isLoading={pending} onClick={onGo}>
                     {go}
                 </Button>
             </Dialog.Footer>

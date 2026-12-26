@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ToolsforRust;
 
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Pterodactyl\Exceptions\Http\Connection\DaemonConnectionException;
 use Pterodactyl\Facades\Daemon;
@@ -17,6 +18,9 @@ final readonly class Console
 
     /** The usual image for this game writes everything the console says into this file as well. */
     private const string COPY = 'latest.log';
+
+    /** Seconds between two lines. */
+    private const float APART = 0.3;
 
     public function __construct(private Server $server) {}
 
@@ -36,21 +40,47 @@ final readonly class Console
     }
 
     /** @return array<string, mixed> */
-    private function details(): array
+    public function details(): array
     {
         return (array) json_decode((string) json_encode(Daemon::server($this->server)->details()), true);
     }
 
     public function say(string ...$commands): void
     {
-        foreach ($commands as $place => $command) {
-            // The usual image hands over what arrives together as one command, so each goes alone.
-            $place > 0 && usleep(300_000);
-            try {
-                Daemon::server($this->server)->commands($command);
-            } catch (DaemonConnectionException $problem) {
-                throw $problem->getStatusCode() === 502 ? new Refused('offline') : $problem;
-            }
+        foreach ($commands as $command) {
+            $this->alone(function () use ($command): void {
+                try {
+                    Daemon::server($this->server)->commands($command);
+                } catch (DaemonConnectionException $problem) {
+                    throw $problem->getStatusCode() === 502 ? new Refused('offline') : $problem;
+                }
+            });
+        }
+    }
+
+    /**
+     * The usual image hands over what arrives together as one command, and the second is lost. So whoever says something, a person or the clock,
+     * keeps a distance to the line before.
+     */
+    private function alone(callable $send): void
+    {
+        $key = 'rusttools:said:'.$this->server->id;
+        $lock = Cache::lock("$key:turn", 40);
+        try {
+            $lock->block(8);
+        } catch (LockTimeoutException) {
+            // A node that hangs must not keep a word like "stop" back.
+            $send();
+
+            return;
+        }
+        try {
+            $wait = self::APART - (microtime(true) - (float) Cache::get($key, 0));
+            $wait > 0 && usleep((int) (min($wait, self::APART) * 1_000_000));
+            $send();
+        } finally {
+            Cache::put($key, microtime(true), 5);
+            $lock->release();
         }
     }
 
@@ -98,7 +128,7 @@ final readonly class Console
     }
 
     /** @return list<string> */
-    private function lines(): array
+    public function lines(): array
     {
         return Answers::plain(array_values(array_map(strval(...), Daemon::server($this->server)->logs(self::LINES))));
     }

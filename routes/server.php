@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
+use ToolsforRust\DeskController;
+use ToolsforRust\PeopleController;
 use ToolsforRust\PluginsController;
 use ToolsforRust\RightsController;
 use ToolsforRust\ServerController;
@@ -25,6 +27,27 @@ Route::get('/plans/{plan}/look', [WipesController::class, 'planLook'])->whereNum
 Route::put('/plans/{plan}', [WipesController::class, 'update'])->whereNumber('plan');
 Route::delete('/plans/{plan}', [WipesController::class, 'destroy'])->whereNumber('plan');
 
+Route::get('/state', [DeskController::class, 'state']);
+Route::get('/state/now', [DeskController::class, 'now']);
+Route::get('/figures', [DeskController::class, 'figures']);
+Route::put('/figures', [DeskController::class, 'keepFigures']);
+Route::get('/updates', [DeskController::class, 'updates']);
+Route::put('/updates', [DeskController::class, 'plan']);
+Route::post('/restart', [DeskController::class, 'restart']);
+
+Route::get('/known', [PeopleController::class, 'known']);
+Route::post('/known', [PeopleController::class, 'look']);
+Route::get('/items', [PeopleController::class, 'items']);
+Route::get('/map', [PeopleController::class, 'map']);
+Route::where(['person' => '7656119\d{10}'])->group(function (): void {
+    Route::get('/known/{person}', [PeopleController::class, 'show']);
+    Route::get('/known/{person}/now', [PeopleController::class, 'card']);
+    Route::post('/known/{person}', [PeopleController::class, 'act']);
+});
+
+Route::post('/helper', [PluginsController::class, 'helper']);
+Route::delete('/helper', [PluginsController::class, 'helperAway']);
+Route::post('/plugins/about', [PluginsController::class, 'about']);
 Route::get('/plugins', [PluginsController::class, 'index']);
 Route::get('/plugins/loaded', [PluginsController::class, 'loaded']);
 Route::get('/plugins/search', [PluginsController::class, 'search']);
@@ -52,3 +75,4 @@ Route::get('/people', [ServerController::class, 'people']);
 Route::get('/people/online', [ServerController::class, 'online']);
 Route::post('/people', [ServerController::class, 'person']);
 Route::post('/quick', [ServerController::class, 'quick']);
+Route::post('/events', [ServerController::class, 'event']);

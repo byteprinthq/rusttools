@@ -54,6 +54,17 @@ final class ServerFiles
         return $all;
     }
 
+    /** Which of these are there now. @param list<string> $paths @return list<string> */
+    public function names(array $paths): array
+    {
+        $seen = [];
+        foreach (array_unique(array_map(dirname(...), $paths)) as $folder) {
+            $seen[$folder] = $this->in($folder);
+        }
+
+        return array_values(array_filter($paths, fn (string $path): bool => isset($seen[dirname($path)][basename($path)])));
+    }
+
     /** The node writes an error into its log for every folder that is not there. So from the root on, one after the other. */
     private function there(string $folder): bool
     {

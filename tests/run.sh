@@ -14,7 +14,7 @@ away() {
     docker exec "$box" rm -rf "$d"; rm -rf "$out" "$here"
 }
 trap away EXIT; trap 'echo "stopped from outside, not finished"; exit 143' INT TERM HUP
-tar -cf - $(ls -d extension.json plans.json games php database resources/lang tests 2>/dev/null) | docker exec -i "$box" tar -C "$d" -xf - || { echo 'nothing was tried: the files did not arrive'; exit 1; }
+tar -cf - $(ls -d extension.json plans.json games php database resources/lang resources/helper tests 2>/dev/null) | docker exec -i "$box" tar -C "$d" -xf - || { echo 'nothing was tried: the files did not arrive'; exit 1; }
 [ -n "$(docker exec "$box" sh -c "diff -rq $d/php /app/extensions/$id/php 2>&1")" ] && { echo "WRONG the $id installed there is not this one"; wrong=1; }
 since=$(docker exec "$box" date '+%F %T')
 
@@ -49,10 +49,15 @@ part units 300 units.php
 part zone 60 zone.php
 part schedule 120 schedule.php
 part plans 300 plans.php
-if wanted panel || wanted hard || wanted slow; then
+if wanted panel || wanted desk || wanted rights || wanted turn || wanted helper || wanted hard || wanted cut || wanted slow; then
     docker image inspect byteprint-rust-test:1 >/dev/null 2>&1 || docker build -q -t byteprint-rust-test:1 tests >/dev/null || { echo 'WRONG the image of the pretended server was not built'; wrong=1; }
     part panel 1100 panel.php
+    part desk 600 desk.php
+    part rights 900 rights.php
+    part turn 300 turn.php
+    part helper 400 helper.php
     part hard 1100 hard.php
+    case " ${ONLY:-} " in *' cut '*) part cut 3600 cut.php ;; *) skip cut 'it takes 45 minutes with the real clocks: ONLY=cut' ;; esac
     case " ${ONLY:-} " in *' slow '*) part slow 1500 slow.php ;; *) skip slow 'it takes 21 minutes with the real clock: ONLY=slow' ;; esac
 fi
 

@@ -30,7 +30,7 @@ final class Limits
     /** How many count against today. Going back and what was cancelled or left out changed no world. */
     public static function wiped(Server $server): int
     {
-        return Wipe::query()->where('server_id', $server->id)->where('kind', '!=', 'back')->whereIn('status', ['running', 'done', 'failed'])->where('due_at', '>', now()->subDay())->count();
+        return Wipe::query()->where('server_id', $server->id)->whereNotIn('kind', ['back', 'restart'])->whereIn('status', ['running', 'done', 'failed'])->where('due_at', '>', now()->subDay())->count();
     }
 
     /** When one more may be made again; null while one is free now. */
@@ -40,7 +40,7 @@ final class Limits
         if ($most <= 0 || ($over = self::wiped($server) - $most) < 0) {
             return null;
         }
-        $one = Wipe::query()->where('server_id', $server->id)->where('kind', '!=', 'back')->whereIn('status', ['running', 'done', 'failed'])->where('due_at', '>', now()->subDay())->orderBy('due_at')->skip($over)->first();
+        $one = Wipe::query()->where('server_id', $server->id)->whereNotIn('kind', ['back', 'restart'])->whereIn('status', ['running', 'done', 'failed'])->where('due_at', '>', now()->subDay())->orderBy('due_at')->skip($over)->first();
 
         return $one?->due_at->addDay()->toAtomString();
     }

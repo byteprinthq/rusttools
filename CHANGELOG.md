@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.1.0
+
+- The state of the server on top of every tab, and what is wrong right now with the way to put it right
+- New tab Overview: people, frames, things in the world, memory, network, map and uptime, now and over up to two months
+- People: everybody known with search, and a page per person. With our helper plugin also body, place on the map, inventory, heal, feed, hurt, kill,
+  teleport, private message, giving and taking items
+- New tab Updates: new versions of the game, Oxide and Carbon, a restart with messages, by hand or by plan, and plugins once a day
+- Plugins with pictures and downloads, and all updates at once after you saw what changes
+- Wipes: files by pattern and commands of your own before it
+- Helicopter, airdrop and cargo ship, with a question before
+- New permissions: bodies and inventories, IP addresses, events, updates and restarts. Nobody gets them by the update
+- With Oxide or Carbon chosen, the page offers the restart that installs it. Away from Oxide, the next start checks every file of the game first:
+  Oxide changes some of them, and Carbon does not come up on those
+- The console never gets two lines at once any more: the usual image makes one command of them, and the second was lost
+- A stop word the game did not hear is said again every minute
+- Long lists: the line between two entries no longer runs through the text
+- A map takes the paths of its ships along when it goes
+- A wipe that is cut off: when a step fails again and again, everything is put back and the server starts as before. When somebody starts the server
+  by hand while files are moving, nothing goes under the running world, the old one stays whole, and the page says so with a way back
+- Back to the game without Oxide and Carbon, the page no longer takes the folders of before for a framework
+- With umod.org switched off, the newest version of Oxide is not asked there either
+- Nothing runs in the background on a panel where nothing of Rust is set up
+- Every page of the panel answers faster: the rules for our dialogs no longer make the browser look through the whole page after every change
+
 ## 1.0.3
 
 - Every page of the panel starts faster: the addresses of Tools for Rust are only read when somebody asks for them

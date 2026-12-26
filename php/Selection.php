@@ -20,14 +20,19 @@ final class Selection
         $names = array_map(strval(...), array_keys($here));
         $map = self::ownMap($server, $files);
         $seen = [...($wants['seen'] ?? []), ...$wants['others']];
-        $goes = World::goes($names, $wants['kinds'], $wants['others'], $map);
+        $patterns = $wants['patterns'] ?? [];
+        // Whoever wrote a pattern meant what it matches, so that counts as confirmed.
+        $matched = array_values(array_filter($names, fn (string $name): bool => ! World::stays($name) && self::fits($patterns, $name)));
+        $seen = [...$seen, ...$matched];
+        $goes = array_values(array_unique([...World::goes($names, $wants['kinds'], $wants['others'], $map), ...$matched]));
         $moves = array_map(fn (string $name): array => ['from' => "$identity/$name", 'place' => "world/$name", 'size' => $here[$name]['size'], 'new' => ! in_array($name, $seen, true)], $goes);
 
-        $mods = $wants['data'] === [] ? null : Mods::on($server, $files);
+        $inData = array_values(array_map(fn (string $one): string => substr($one, 5), array_filter($patterns, fn (string $one): bool => str_starts_with($one, 'data/'))));
+        $mods = $wants['data'] === [] && $inData === [] ? null : Mods::on($server, $files);
         if ($mods !== null) {
             $data = $files->in($mods->data);
-            foreach (array_intersect($wants['data'], array_map(strval(...), array_keys($data))) as $name) {
-                if (! Mods::holdsRights($name)) {
+            foreach (array_map(strval(...), array_keys($data)) as $name) {
+                if ((in_array($name, $wants['data'], true) || (! $data[$name]['folder'] && self::fits($inData, $name))) && ! Mods::holdsRights($name) && $name !== Helper::NAME.'.json') {
                     $moves[] = ['from' => "$mods->data/$name", 'place' => "data/$name", 'size' => $data[$name]['size'], 'new' => false];
                 }
             }
@@ -45,7 +50,7 @@ final class Selection
      */
     public static function back(Server $server, ServerFiles $files, Wipe $old, array $seen): array
     {
-        $found = self::of($server, $files, ['data' => [], 'seen' => $seen] + $old->wants);
+        $found = self::of($server, $files, ['data' => [], 'seen' => $seen, 'patterns' => []] + $old->wants);
         $taken = array_column($found['moves'], 'from');
         $identity = Place::identity($server);
         foreach ($old->data['moves'] as $one) {
@@ -66,6 +71,18 @@ final class Selection
         $url = app(Settings::class)->now($server, 'server.levelurl', Cfg::read((string) $files->text(Settings::file($server))))['value'];
 
         return self::stem((string) $url);
+    }
+
+    /** @param list<string> $patterns with * for anything and ? for one character */
+    public static function fits(array $patterns, string $name): bool
+    {
+        foreach ($patterns as $one) {
+            if (preg_match('/^'.strtr(preg_quote($one, '/'), ['\\*' => '.*', '\\?' => '.']).'$/Dsu', $name) === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static function stem(string $url): ?string

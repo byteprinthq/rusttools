@@ -11,6 +11,7 @@ use Pterodactyl\Models\EggVariable;
 use Pterodactyl\Models\Node;
 use Pterodactyl\Models\Server;
 use Pterodactyl\Models\Subuser;
+use ToolsforRust\Console;
 use ToolsforRust\Plan;
 use ToolsforRust\ServerFiles;
 use ToolsforRust\Tidy;
@@ -256,6 +257,15 @@ try {
     $is('the list of the server hides it', [200, false], [$ask($admin, 'GET', '!/files/list', ['directory' => '/']), str_contains((string) $last->getContent(), '.rusttools')]);
     $is('still there', true, in_array('.rusttools', $names('/'), true));
 
+    // The word to stop got lost once: said again.
+    $is('runs', true, $runs());
+    $files->putContent('/once', '');
+    $id = $wipe();
+    $until(fn (): bool => isset($row($id)->data['stopping']), 30);
+    $until(fn (): bool => ! in_array('once', $names('/'), true), 15);
+    $row($id)->status === 'running' && $row($id)->forceFill(['data' => ['stopping' => time() - 61] + $row($id)->data])->save();
+    $is('said again', [true, ['done', null]], [$ends($id, 90), $end($id)]);
+
     // A server that does not stop.
     $is('runs', true, $runs());
     $files->putContent('/stubborn', '');
@@ -285,9 +295,41 @@ try {
     $row($id)->forceFill(['data' => ['by_node' => time() - 596] + $row($id)->data])->save();
     Daemon::server($server)->power('kill');
     $is('killed: nothing moved, runs again', [true, ['failed', 'killed'], $old, true], [$ends($id, 90), $end($id), $names('server/rust'), $until(fn (): bool => $state() === 'running', 60)]);
+    // How often something was tried and when the word to stop was said again are two things. The steps run here, on a copy the queue leaves alone.
+    $power = new class implements Pterodactyl\Contracts\Servers\SendsServerPower
+    {
+        public function send(Server $server, string $signal): void
+        {
+            throw new RuntimeException('did not work');
+        }
+    };
+    $steps = app()->make(ToolsforRust\Steps::class, ['power' => $power]);
+    $copy = $row($id)->replicate();
+    $copy->forceFill(['status' => 'done', 'step' => 'stop', 'cancel' => false, 'note' => null, 'finished_at' => now()]);
+    $set = fn (array $data) => $copy->data = $data + ['saving' => true, 'was_running' => true];
+    $quits = fn (): int => count(array_keys($told(), 'quit', true));
+    $was = $quits();
+    $set(['stopping' => time(), 'again' => 1]);
+    $steps->run($copy);
+    $steps->run($copy);
+    sleep(1);
+    $is('tried once before: the word is not said again at once', [0, 1, false], [$quits() - $was, $copy->data['again'], isset($copy->data['said_again'])]);
+    $set(['stopping' => time() - 61, 'again' => 1]);
+    $steps->run($copy);
+    $steps->run($copy);
+    sleep(1);
+    $is('after a minute: once, and the tries stay', [1, 1, true], [$quits() - $was, $copy->data['again'], abs(time() - $copy->data['said_again']) < 10]);
+    $set($then = ['stopping' => time() - 50, 'said_again' => time() - 40, 'away' => time() - 30, 'again' => 2]);
+    $steps->run($copy);
+    $moved = fn (string $key): bool => abs($copy->data[$key] - $then[$key] - 30) < 10;
+    $is('the node was away: times move, tries do not', [true, true, 2, false], [$moved('stopping'), $moved('said_again'), $copy->data['again'], isset($copy->data['away'])]);
     $files->deleteFiles('/', ['stubborn']);
     Daemon::server($server)->power('kill');
     $until(fn (): bool => $state() === 'offline', 30);
+    $set(['stopping' => time() - 70, 'said_again' => time() - 5]);
+    $copy->step = 'start';
+    $is('said again, then a step that fails: tried up to its limit', [[3, 6, 9, 12, 15, 18], 'start'], [array_map(fn (): int => $steps->run($copy), range(1, 6)), $copy->step]);
+    $copy->exists && $copy->delete();
     $is('runs', true, $runs());
 
     // The node goes away.
@@ -353,6 +395,12 @@ try {
     $files->deleteFiles('/', ['big']);
     $is('runs', true, $runs());
 
+    // The usual image joins what arrives together into one command: the clock and a person must not speak at once.
+    (new Console($server))->say('version');
+    $from = microtime(true);
+    (new Console($server->fresh()))->say('version');
+    $is('two who speak keep a distance', true, microtime(true) - $from >= 0.25);
+
     // A folder with the name of a file is not a node that is away.
     $files->deleteFiles('/server/rust/cfg', ['server.cfg']);
     $files->createDirectory('server.cfg', '/server/rust/cfg');
@@ -369,6 +417,10 @@ try {
     $is('it had moved them', true, isset($row($id)->data['moves']));
     $is('and all is there again', [], array_values(array_diff($old, $names('server/rust'))));
     $is('runs', true, $runs());
+} catch (Throwable $problem) {
+    // Without this the end below would call an exception a success.
+    echo "WRONG ", $problem, "\n";
+    $wrong++;
 } finally {
     $done();
 }

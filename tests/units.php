@@ -10,13 +10,19 @@ use Pterodactyl\Exceptions\Http\Connection\DaemonConnectionException;
 use ToolsforRust\Answers;
 use ToolsforRust\Cfg;
 use ToolsforRust\Dates;
+use ToolsforRust\Helper;
+use ToolsforRust\Info;
 use ToolsforRust\Map;
 use ToolsforRust\Mods;
+use ToolsforRust\Pictures;
 use ToolsforRust\Place;
 use ToolsforRust\Plan;
+use ToolsforRust\PluginsTurn;
 use ToolsforRust\Secrets;
 use ToolsforRust\Selection;
 use ToolsforRust\Steps;
+use ToolsforRust\Updates;
+use ToolsforRust\Versions;
 use ToolsforRust\Wants;
 use ToolsforRust\World;
 
@@ -74,6 +80,7 @@ $is('what is unknown stays', [], World::goes(['Log.12.txt', 'x.db', 'save.zip'],
 $is('ticked by name goes, its neighbour does not', ['Log.12.txt'], World::goes(['Log.12.txt', 'Log.13.txt'], [], ['Log.12.txt']));
 $is('cfg and companion.id never', [], World::goes(['cfg', 'companion.id', 'CFG'], $for('all'), ['cfg', 'companion.id']));
 $is('saved while stopping, seen by nobody', ['proceduralmap.4500.1337.281.sav.2', 'proceduralmap.4000.7.282.sav'], World::goes(['proceduralmap.4500.1337.281.sav.2', 'proceduralmap.4000.7.282.sav'], ['world'], []));
+$is('the paths of its ships go with a map', ['proceduralmap.1000.4242.291_oceanpatrol_1.dat', 'proceduralmap.1000.4242.291_occlusion_3.dat'], World::goes(['proceduralmap.1000.4242.291_oceanpatrol_1.dat', 'proceduralmap.1000.4242.291_occlusion_3.dat'], ['paths'], []));
 $copies = ['before the event.sav', 'my.map', 'proceduralmap.backup.sav', 'proceduralmap.1.2.3.4.sav', 'proceduralmap.4500.1337.281.sav.old'];
 $is('copies somebody made stay', [], World::goes($copies, ['world'], []));
 $is('unless a person ticks them by name', ['my.map'], World::goes($copies, ['world'], ['my.map']));
@@ -140,6 +147,11 @@ $is('nobody', [], Answers::players("x\n[]\ny"));
 $is('not there yet', null, Answers::players(substr($list, 0, -1)));
 $oxide = ['Listing 3 plugins:', '  01 "Admin (Radar)" (5.3.7) by nivex (0.04s / 12 KB) - AdminRadar.cs', '  02 Vanish - Unloaded', '  03 Broken - Failed to compile: x'];
 $is('oxide', [['AdminRadar', 'loaded'], ['Vanish', 'unloaded'], ['Broken', 'failed']], array_map(fn ($p) => [$p['file'], $p['state']], Answers::oxidePlugins($oxide)));
+$is('its version', '2.1.6', Answers::oxidePlugins(['Listing 1 plugins:', '  01 "Vanish" (2.1.6) by Whispers88 (0.04s / 12 KB) - Vanish.cs'])[0]['version']);
+$one = fn (string $state, ?string $version = null, ?string $file = 'Kits', ?string $title = 'Kits') => array_filter(['file' => $file, 'title' => $title, 'state' => $state, 'why' => null, 'version' => $version], fn ($x, $key) => $x !== null || $key !== 'version', ARRAY_FILTER_USE_BOTH);
+$is('does the new one run', [true, true, false, false, false, null, true, false, true], [PluginsTurn::runs([$one('loaded', '1.2.0')], 'Kits', 'Kits', '1.2.0'), PluginsTurn::runs([$one('loaded', '1.2.0')], 'Kits', 'Kits', '1.2'),
+    PluginsTurn::runs([$one('failed')], 'Kits', 'Kits', '1.2.0'), PluginsTurn::runs([$one('loaded', '1.1.0')], 'Kits', 'Kits', '1.2.0'), PluginsTurn::runs([$one('loaded', '1.1.0', null), $one('failed', null, 'Kits', null)], 'Kits', 'Kits', '1.2.0'),
+    PluginsTurn::runs([], 'Kits', 'Kits', '1.2.0'), PluginsTurn::runs([$one('loaded', '1.2.0', null, 'Kits for all')], 'Kits', 'Kits for all', '1.2.0'), PluginsTurn::runs([$one('loaded', '1.1.9', null, 'Kits for all')], 'Kits', 'Kits for all', '1.2.0'), PluginsTurn::runs([$one('unloaded')], 'Kits', 'Kits', '1.2.0')]);
 $is('oxide, half', null, Answers::oxidePlugins(array_slice($oxide, 0, 3)));
 $is('oxide, none', [], Answers::oxidePlugins(['No plugins are currently available']));
 $carbon = ['#  package   author   version  hook time', '   Admin Radar   nivex, x   v5.3.7   0ms', '*  unloaded plugins (1)', '   Vanish.cs', '*  failed plugins (1)   line   stacktrace', '   Broken.cs   12:5   ; expected'];
@@ -148,6 +160,48 @@ $is('groups', ['default', 'admin'], Answers::named(['Groups:', 'default, admin']
 $is('oxide group', ['people' => [], 'rights' => ['a.b', 'c.d'], 'parent' => 'default'], Answers::group(["Group 'vip' players:", 'No players currently in group', '', "Group 'vip' permissions:", 'a.b, c.d', "Parent group 'default' permissions:", 'x'], 'vip'));
 $is('carbon group', ['people' => ['7656 (A)'], 'rights' => [], 'parent' => null], Answers::group(['Group vip has 1 users:', '  7656 (A)', 'and has 0 permissions:', '  '], 'vip'));
 $is('plugin', ['title' => 'Say "hi"', 'author' => 'Me', 'version' => '1.2.0', 'about' => 'Does it', 'needs' => ['ImageLibrary', 'Economics']], Answers::plugin("// Requires: ImageLibrary, Economics\nnamespace Oxide.Plugins\n{\n [Info(\"Say \\\"hi\\\"\", \"Me\", \"1.2.0\"), Description(\"Does it\")]\n class X"));
+
+// What the server says of itself
+$said = explode("\n", "noise\n{\n  \"Hostname\": \"a } b\",\n  \"MaxPlayers\": 5,\n  \"Players\": 2,\n  \"EntityCount\": 41230,\n  \"Framerate\": 58.4,\n  \"MemoryUsageSystem\": 5120,\n  \"Uptime\": 90,\n  \"SaveCreatedTime\": \"12/25/2026 13:05:00\"\n}\nmore");
+$info = Info::read($said);
+$is('serverinfo', [2, 5, 41230, 58, 5120, 1798203900], [$info['people'], $info['most'], $info['things'], $info['frames'], $info['memory'], $info['wiped']]);
+$is('half an answer', null, Info::read(array_slice($said, 0, 6)));
+$is('other JSON', null, Info::read(['{', '"a": 1', '}']));
+$is('a time that is none', null, Info::read(['{', '"Framerate": 1, "EntityCount": -5, "SaveCreatedTime": "x"', '}'])['wiped']);
+
+// Our helper
+$mark = 'abcdefgh12345678';
+$is('one piece', ['a' => 1], Helper::read(["zrzurdesk:$mark:1/1:{\"a\":1}"], $mark));
+$is('pieces in any order', ['a' => 'bc'], Helper::read(["x zrzurdesk:$mark:2/2:c\"}", "zrzurdesk:$mark:1/2:{\"a\":\"b"], $mark));
+$is('one is missing', null, Helper::read(["zrzurdesk:$mark:1/2:{"], $mark));
+$is('the mark of somebody else', null, Helper::read(['zrzurdesk:zzzzzzzz12345678:1/1:{"a":1}'], $mark));
+$is('no JSON', ['no' => 'helper'], Helper::read(["zrzurdesk:$mark:1/1:{oops"], $mark));
+$is('its version stands in the file', 1, preg_match('/^\d+\.\d+\.\d+$/', Helper::newest()));
+
+// Versions
+$is('build', '27502668', Versions::buildIn("\"AppState\"\n{\n\t\"buildid\"\t\t\"27502668\"\n}"));
+$is('oxide', '2.0.7000', Versions::frameworkIn('oxide', ['Oxide.Rust Version: 2.0.7000', 'Oxide.Rust Branch: master']));
+$is('carbon', '2.0.150', Versions::frameworkIn('carbon', ['Carbon v2.0.150.0 [release]']));
+$is('older', [true, false, false, false, true], [Versions::older('9', '10'), Versions::older('10', '9'), Versions::older(null, '1'), Versions::older('2.0.1', '2.0.1'), Versions::older('2.0.999', '2.0.1000')]);
+$is('nothing strange from outside', [null, null], [Versions::read('oxide', ['latest_release_version' => '1"; quit']), Versions::read('game', [])]);
+$is('newer plugin', [true, false, false, false], [PluginsTurn::newer(['version' => '1.2', 'author' => 'Me'], ['version' => '1.10', 'author' => 'me']), PluginsTurn::newer(['version' => '1.2', 'author' => 'Me'], ['version' => '1.3', 'author' => 'Other']),
+    PluginsTurn::newer(['version' => '', 'author' => 'Me'], ['version' => '1', 'author' => 'Me']), PluginsTurn::newer(['version' => '2', 'author' => 'Me'], ['version' => '1', 'author' => 'Me'])]);
+
+// The next time of the day, over the change of the clocks
+$at = fn (string $text): int => (new DateTimeImmutable($text))->getTimestamp();
+$is('later today', $at('2026-12-25T18:00+01:00'), Updates::next('18:00', 'Europe/Berlin', $at('2026-12-25T12:00+01:00')));
+$is('tomorrow', $at('2026-12-26T06:00+01:00'), Updates::next('06:00', 'Europe/Berlin', $at('2026-12-25T12:00+01:00')));
+$is('summer', $at('2027-03-28T05:00+02:00'), Updates::next('05:00', 'Europe/Berlin', $at('2027-03-27T12:00+01:00')));
+
+// Patterns and pictures
+$is('patterns', [true, true, false, false, true], [Selection::fits(['*.map'], 'my.map'), Selection::fits(['Log.?.txt'], 'Log.1.txt'), Selection::fits(['Log.?.txt'], 'Log.12.txt'), Selection::fits(['a.b'], 'aXb'), Selection::fits(['x', '*(1)*'], 'old(1).sav')]);
+$is('a wicked pattern is quick', true, (function (): bool {
+    $from = microtime(true);
+    Selection::fits([str_repeat('*a', 50).'b'], str_repeat('a', 200));
+
+    return microtime(true) - $from < 0.5;
+})());
+$is('pictures only from umod', [true, false, false, false, false], array_map(Pictures::allowed(...), ['https://assets.umod.org/images/icons/plugin/5c5.png', 'http://assets.umod.org/images/icons/plugin/a.png', 'https://assets.umod.org.evil.test/a.png', 'https://127.0.0.1/a.png', 'https://x@evil.test/assets.umod.org/a.png']));
 
 echo $wrong === 0 ? "All $asked right.\n" : "$wrong of $asked wrong.\n";
 exit($wrong === 0 ? 0 : 1);

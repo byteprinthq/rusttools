@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace ToolsforRust;
 
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Pterodactyl\Models\Server;
 
 /** Every minute: starts the plans that are due, early enough for their first message. */
@@ -15,17 +18,45 @@ final class Clock
     /** One question: is any wipe under way, or any plan due within the day its longest warning can reach? False while the tables are missing. */
     public static function waits(): bool
     {
+        return self::any(fn () => self::wipes());
+    }
+
+    /** The one question of the scheduler. With nothing of Rust set up the clock does not even start. */
+    public static function due(): bool
+    {
+        return self::any(fn () => self::wipes()->union(Updates::due()->select('server_id')));
+    }
+
+    /** Whether old figures, people or pictures may lie anywhere. */
+    public static function old(): bool
+    {
+        return self::any(fn () => DB::table('rusttools_figures')->select('server_id')->union(DB::table('rusttools_people')->select('server_id'))) || (glob(Pictures::folder().'/*') ?: []) !== [];
+    }
+
+    /** Whether any old world is kept. */
+    public static function kept(): bool
+    {
+        return self::any(fn () => Wipe::query()->where('kept', true));
+    }
+
+    private static function wipes(): Builder
+    {
+        return Wipe::query()->where('status', 'running')->select('server_id')
+            ->union(Plan::query()->where('on', true)->where('next_at', '<=', now()->addMinutes(1441))->select('server_id'));
+    }
+
+    private static function any(callable $query): bool
+    {
         try {
-            return Wipe::query()->where('status', 'running')->select('server_id')
-                ->union(Plan::query()->where('on', true)->where('next_at', '<=', now()->addMinutes(1441))->select('server_id'))
-                ->exists();
-        } catch (\Illuminate\Database\QueryException) {
+            return $query()->exists();
+        } catch (QueryException) {
             return false;
         }
     }
 
     public static function tick(): void
     {
+        Updates::tick();
         if (! self::waits()) {
             return;
         }
@@ -96,6 +127,19 @@ final class Clock
         $steps = array_keys(array_filter(['wait' => $wants['minutes'] !== [], 'stop' => true, 'backup' => $wants['backup'], 'move' => true, 'map' => $map, 'start' => $wants['start'], 'watch' => $wants['start']]));
         $wipe = Wipe::query()->create(['server_id' => $server->id, 'user_id' => $user, 'user_name' => $name, 'plan_id' => $plan?->id, 'kind' => $kind, 'status' => 'running',
             'step' => $steps[0], 'steps' => $steps, 'wants' => $wants, 'data' => $data + ['turn' => $plan->turn ?? 0], 'due_at' => $due]);
+        Work::next($wipe, 0);
+
+        return $wipe;
+    }
+
+    /** A restart goes the way of a wipe that moves nothing: the same messages, the same patience while it stops, and never both at once. @param list<int> $minutes @param array<string, mixed> $data */
+    public static function restart(Server $server, int $user, string $name, array $minutes, string $text, array $data = [], ?\DateTimeImmutable $due = null): Wipe
+    {
+        rsort($minutes);
+        $steps = [...($minutes === [] && ($due === null || $due->getTimestamp() <= time() + 5) ? [] : ['wait']), 'stop', 'start', 'watch'];
+        $wipe = Wipe::query()->create(['server_id' => $server->id, 'user_id' => $user, 'user_name' => $name, 'plan_id' => null, 'kind' => 'restart', 'status' => 'running', 'step' => $steps[0], 'steps' => $steps,
+            'wants' => ['restart' => true, 'minutes' => $minutes, 'text' => $text, 'start' => true, 'backup' => false, 'kinds' => [], 'others' => [], 'data' => [], 'map' => ['mode' => 'keep']],
+            'data' => $data, 'due_at' => $due ?? now()->addMinutes(max([0, ...$minutes]))]);
         Work::next($wipe, 0);
 
         return $wipe;

@@ -3,7 +3,7 @@ import { hereQuery } from '../src/here.ts';
 
 // Without a window the library takes this for a server and never asks on an interval.
 globalThis.window = globalThis;
-const { QueryClient, QueryObserver } = await import('../../node_modules/@tanstack/query-core/build/modern/index.js');
+const { QueryClient, QueryObserver } = await import(new URL('@tanstack/query-core/build/modern/index.js', process.env.MODULES ?? new URL('../../node_modules/', import.meta.url)));
 
 let asked = 0;
 let wrong = 0;

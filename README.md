@@ -13,7 +13,7 @@ This is not an official tool. It has nothing to do with Facepunch, uMod or Carbo
 A page "Tools for Rust" on every server that runs the game, and only there:
 
 - **Wipes by plan**: with the forced wipe (first Thursday of the month, 19:00 in London, summer time counted), every week, every two weeks or every month, in
-  any time zone. A calendar shows what comes. Each plan has its own map, messages, backup and start.
+  any time zone. A calendar shows what comes. Each plan has its own map, messages, backup and start, more files by pattern (`*.bak`) and commands of your own.
 - **Wipe now**, step by step, with a summary before anything happens.
 - **You see which files go.** The page lists the files it really found, says what each one is and lets you tick them. Files it does not know stay unless
   you tick them by name. `cfg` and `companion.id` always stay. The history shows exactly what was moved.
@@ -26,12 +26,49 @@ A page "Tools for Rust" on every server that runs the game, and only there:
   plugin as a form that changes only what you touch, or as the file, checked before it is saved.
 - **Permission groups** of the plugins without learning the commands.
 - **Settings of the game** with a sentence on each, what is usual, and a way back to that.
-- **People**: who is online, kick, ban, owners and moderators.
-- **Quick actions**: save, send a message, day, night.
+- **The state on top**: how many play, frames, memory, last and next wipe, and what is wrong right now, each with the way to put it right.
+- **Figures over time**: people, frames, things in the world, memory and network from a day to two months. Measured every five minutes, only while the
+  server runs and only when you switched it on.
+- **People**: everybody who plays or played, with search. A page per person with roles, ban, mute, and what was done from here. With our helper in the game
+  also food, water, the place on the map, play time, kills and deaths, the inventory as slots, heal, feed, hurt, kill, teleport, private messages, and
+  giving and taking items.
+- **Updates**: see when the game, Oxide or Carbon has a new version, and restart for it by plan with messages before: at once, when nobody plays or at a
+  time of the day. Never right before a planned wipe. Plugins once a day, if you want that.
+- **Quick actions**: save, send a message, day, night, patrol helicopter, airdrop and cargo ship.
 
 In English, Arabic, German, French, Spanish, Russian and Chinese.
 
 ## Every feature in pictures
+
+### See how the server is
+
+What runs, who plays, how fast it is and what is wrong right now stand on top of every tab. Below: the last day, week or months.
+
+![State on top, quick actions, facts about the world and figures of a day](art/overview.webp)
+
+### Everybody who played
+
+People online and everybody known, with search. Owners, moderators and bans are on the same page.
+
+![List of people with who is online, roles and bans](art/people.webp)
+
+### A page for each person
+
+Health, food, water, place on the map, play time, and what they carry, slot by slot. Heal, feed, teleport, message, mute or ban from here.
+
+![Page of a person with body, inventory as slots, map and facts](art/person.webp)
+
+### Give an item
+
+Search by name, choose how many. Items have our own drawings, one for each kind.
+
+![Box with a search for items and the amount](art/give.webp)
+
+### Stay up to date
+
+See when the game, Oxide or Carbon has a new version, and restart for it with messages before, by hand or by itself.
+
+![Versions here and out, and the switches for restarts and plugin updates](art/updates.webp)
 
 ### Plan your wipes
 
@@ -87,15 +124,18 @@ Each setting has a sentence, what is usual and a way back to that.
 
 ![Settings of the server list with name, description and more](art/settings.webp)
 
-### Look after people
-
-See who is online, kick, ban, and give the roles of owner and moderator.
-
-![Players online, owners and moderators, and a ban](art/people.webp)
-
 ### In Arabic and on a phone
 
-<img src="art/arabic.webp" width="66%" alt="The wipe page in Arabic, laid out from right to left"> <img src="art/phone.webp" width="26%" alt="The wipe page on a phone">
+<img src="art/arabic.webp" width="66%" alt="The page of a person in Arabic, laid out from right to left"> <img src="art/phone.webp" width="26%" alt="The overview on a phone">
+
+## The helper in the game
+
+The plain game tells its console who plays, with health, ping and time, and it can kick, ban, mute, give an item and send an airdrop. It does not say what
+somebody carries or where they are, and it cannot heal or teleport anybody from the panel. For that there is `ZrzurDesk.cs`, a small plugin of ours for
+Oxide and Carbon. It is installed only when you press the button on the page, and the same place takes it away again with what it counted. It answers only the
+console of the server, nobody in the game can use it, and it opens no connection. Its source is in `resources/helper`.
+
+What a page like this cannot do: bring somebody to you, because the panel stands nowhere in the game.
 
 ## Install
 
@@ -117,7 +157,8 @@ Admin, Extensions, Tools for Rust:
 | Eggs of this game | empty | Empty: found by the start command (`RustDedicated`), a tag or feature `rust`, or the name. Otherwise only these eggs |
 | Old worlds to keep | 2 | When there are more, the next wipe deletes the oldest **for good**. They count towards the disk space of the server |
 | Keep them for (days) | 30 | Older ones are deleted **for good**, once a day |
-| Search and install from umod.org | on | |
+| Search and install from umod.org | on | Off: umod.org is never asked, also not for the newest Oxide |
+| Keep people for (days) | 90 | Name, SteamID, times and counts of whoever was not seen for this long go from the panel, once a day |
 
 ## Rights
 
@@ -128,8 +169,12 @@ Admin, Extensions, Tools for Rust:
 | `ext.rusttools.plugins` | Plugins and their settings, also the hidden passwords and keys in them. A plugin can do everything the server can |
 | `ext.rusttools.permissions` | Permission groups of the plugins and who is in them. This can make somebody as strong as the owner in the game |
 | `ext.rusttools.settings` | Settings of the game |
-| `ext.rusttools.people` | See, kick, ban, roles |
-| `ext.rusttools.quick` | Quick actions |
+| `ext.rusttools.people` | Everybody who plays and played, message, mute, kick, ban, roles |
+| `ext.rusttools.bodies` | What people carry; heal, feed, hurt, kill, teleport, give and take items |
+| `ext.rusttools.addresses` | The IP address of a person who plays |
+| `ext.rusttools.quick` | Save, message, day and night |
+| `ext.rusttools.events` | Patrol helicopter, airdrop and cargo ship |
+| `ext.rusttools.updates` | Restart with messages, now or for updates, plugins once a day, and the figures |
 
 On top of these a person needs the rights of the panel for what is touched: files, console, power, startup, backups. A plan acts with the rights of the person
 who saved it last. When they lose them, the plan switches itself off and says so.
@@ -137,8 +182,15 @@ The rights are asked again right before the server is stopped and before files a
 
 ## What leaves your panel
 
-Only when somebody searches for plugins, installs one or looks for updates, the panel asks `umod.org`. It sees the address of your panel, the words and the
-names of the plugins, nothing about servers or people. Browsers do not ask it. You can switch it off.
+The panel asks these, and only when somebody looks for plugins or updates, or switched on that the server does it by itself:
+
+| Who | What for | Off |
+| --- | --- | --- |
+| `umod.org` and its pictures | Plugins, and the newest Oxide | The switch above |
+| `api.steamcmd.net` | The newest build of the game | Nobody opens the tab Updates and no restart for updates is planned |
+| `api.github.com` | The newest Carbon, only on servers with Carbon | The same |
+
+They see the address of your panel, and umod.org the words and the names of the plugins. Nothing about servers or people. Browsers do not ask them.
 
 If you use an own map, your game server and everybody who joins download it from the address you gave. The panel never asks that address, so `http` and
 addresses in your own network work too, as far as the game and your players reach them.
@@ -176,11 +228,15 @@ one is complete, so for that time the server has one more than its limit.
 - **Where the facts are from.** What the files are: the [wiki of Facepunch](https://wiki.facepunch.com/rust). Which of them belong to which wipe is
   written down nowhere officially. The two guides of hosts we compared (LOW.MS and ZAP-Hosting) differ on states of people, relations and clans, so these
   are not ticked for a map wipe and the page says why. Names and defaults of settings: the public list of commands at rustlas.com, December 2026.
-- **Not in here, because we could not confirm it**: a button for an airdrop. Sources differ on whether that command works from the console.
+- **Tried on the real game** (build 27502668, Oxide and Carbon), but never with a real person in it: heal, feed, teleport, give and the others were tried
+  on bodies the server made itself. What a connected player sees of it was not tried.
 - **Bans** need the running server, because the format of `bans.cfg` is documented nowhere. Lifting one works while it is off too.
 - The server is stopped with the stop command of its egg. If it is not off within 10 minutes, no file is moved and it is not killed, since that can damage a
   world. The page shows the time left, and you can call it off. Where the egg stops it with a signal (`^C`), only the node can do that, and Wings kills a server
   that is not off after 10 minutes. Then nothing is wiped, it is started again, and the history says so.
+- **A wipe that is cut off.** A panel that restarts goes on where it was. A node that goes away is waited for. If somebody starts the server by hand while files
+  are moving, nothing more is moved under it: the wipe ends, says so, and the old world waits whole for the way back.
+- The daily update of plugins goes by the version written in the file. A new file that still calls itself by the old version is left for your own hand.
 - Asking who is online prints a list in the console. So the page asks when it is opened and when you press the button, never by itself.
 - On very full servers the list of people is read from `latest.log`, which the usual images write. Without it, long lists cannot be read.
 - If two plans fall on one day, only the one that clears more happens. If the panel was away for more than an hour, that wipe is left out.
@@ -202,8 +258,10 @@ extension. What was set in the game stays as it is.
 
 A pretended server to try everything on, in one command: `bash tests/start.sh <name of the test panel>`.
 
-Tests: `tests/units.php` and `tests/json.mjs` for sums and reading, `tests/panel.php` for every route and whole wipes, `tests/hard.php` for what can go wrong and
-`tests/slow.php` for a server that does not stop, with the real ten minutes, all three on a real panel and node with a server that only pretends to be the game
+Tests: `tests/units.php` and `tests/json.mjs` for sums and reading, `tests/panel.php` for every route and whole wipes, `tests/hard.php` for what can go wrong,
+`tests/rights.php` for each route without each of its permissions and for words that try to become commands, `tests/turn.php` for the daily update of plugins,
+`tests/helper.php` for a helper that is old, broken or gone, `tests/cut.php` for a wipe that is cut off in each step, and `tests/slow.php` for a server that
+does not stop, with the real ten minutes, all on a real panel and node with a server that only pretends to be the game
 (`tests/rust.py`).
 
 ## Made by Zrzur

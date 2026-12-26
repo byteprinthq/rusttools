@@ -13,6 +13,9 @@ final class ServerController
 {
     use Guards;
 
+    /** Commands of the plain game, each seen working on a real server. */
+    private const array EVENTS = ['heli' => 'event_helicopter', 'airdrop' => 'event_airdrop', 'cargo' => 'event_cargoship'];
+
     /** Units the wiki of Facepunch names for banid: M months, d days, m minutes. */
     private const array TIMES = ['60m', '1d', '3d', '7d', '1M'];
 
@@ -117,7 +120,26 @@ final class ServerController
                 $files->write($file, $text);
             }
         }
-        $this->log($server, "person_$do", ['name' => $name === $id ? $id : "$name ($id)"]);
+        $this->log($server, "person_$do", ['name' => $name === $id ? $id : "$name ($id)", 'who' => $id, 'about' => trim($why.' '.($do === 'ban' ? $sent['time'] ?? '' : ''))]);
+
+        return new JsonResponse(['ok' => true]);
+    }
+
+    /** Something big happens to everybody who plays, so it has a right of its own and the page asks before. */
+    public function event(Request $request, Server $server): JsonResponse
+    {
+        $this->may($request, $server, 'events', 'control.console');
+        $do = $request->validate(['do' => ['required', 'in:'.implode(',', array_keys(self::EVENTS))]])['do'];
+        $console = new Console($server);
+        throw_if($console->state() !== 'running', Refused::class, 'offline');
+        // heli.call and supply.call do nothing without somebody in the game. This one names what it started, and says nothing when it did not.
+        $event = self::EVENTS[$do];
+        try {
+            $console->ask("eventschedule.triggerevent $event", fn (array $lines): ?bool => array_filter($lines, fn (string $line): bool => str_contains($line, "Triggered $event")) !== [] ? true : null, 6);
+        } catch (Refused $problem) {
+            throw $problem->getMessage() === 'silent' ? new Refused('event_none') : $problem;
+        }
+        $this->log($server, "event_$do");
 
         return new JsonResponse(['ok' => true]);
     }
