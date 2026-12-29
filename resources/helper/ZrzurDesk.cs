@@ -1,4 +1,4 @@
-// Zrzur Desk, the helper of "Tools for Rust" (Byteprint, https://zrzur.com). For Oxide (uMod) and for Carbon.
+// Zrzur Desk, the helper of "Tools for Rust" (Bloxent, https://zrzur.com). For Oxide (uMod) and for Carbon.
 //
 // It answers one command, "zrzurdesk", and only when the console of the server asks. Nobody in the game can use it, not even an owner.
 // It opens no connection, asks nobody and changes nothing by itself. It counts play time, kills and deaths into its data file, and that is all.

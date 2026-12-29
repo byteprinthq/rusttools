@@ -2,7 +2,7 @@
 
 Everything a person who runs a Rust server does by hand today: wipes by plan or at once, plugins, settings, people and the small daily things.
 
-Made by [Zrzur](https://zrzur.com), part of [Byteprint](https://github.com/byteprinthq): extensions and a new look for Pterodactyl v2.
+Made by [Zrzur](https://zrzur.com), part of [Bloxent](https://github.com/bloxent): extensions and a new look for Pterodactyl v2.
 
 ![The page of a Rust server with two wipe plans, a calendar and the history](art/page.webp)
 
@@ -141,21 +141,21 @@ What a page like this cannot do: bring somebody to you, because the panel stands
 
 You need Pterodactyl v2.
 
-**In the panel.** Download the `.pteroext` file of the [newest release](https://github.com/byteprinthq/rusttools/releases/latest). In the admin area open **Extensions**, press **Install**,
+**In the panel.** Download the `.pteroext` file of the [newest release](https://github.com/bloxent/rusttools/releases/latest). In the admin area open **Extensions**, press **Install**,
 choose the file and tick **Enable after install**. For an update do the same with the newer file; the panel asks before it replaces the old one.
 
-**With one press.** Our free page [Byteprint](https://github.com/byteprinthq/byteprint#install) in the admin area lists all our extensions, installs and updates them, and goes back when
+**With one press.** Our page [Bloxent](https://github.com/bloxent/bloxent#install) in the admin area lists all our extensions, installs and updates them, and goes back when
 you do not like a version. You bring it into the panel once.
 
-**With one line.** [byp](https://github.com/byteprinthq/byteprint) is our free tool for the machine the panel runs on. It installs, updates and takes back:
+**With one line.** [blx](https://github.com/bloxent/bloxent) is our tool for the machine the panel runs on. It installs, updates and takes back:
 
-    byp install https://github.com/byteprinthq/rusttools
+    blx install https://github.com/bloxent/rusttools
 
 The queue worker and the scheduler of the panel have to run, as the panel itself needs them.
 
 ## With Plans
 
-With the extension [Plans](https://github.com/byteprinthq/plans) the owner of the panel decides per game and egg where this page is open, how often a server may be wiped within 24 hours (by hand and by plan; going back does not count), how many wipe plans it may have, and whether plugins and their permissions can be managed. Plans that exist stay and run; a planned wipe over the limit, or while the page is closed, is left out and says so in the history. Files and console of the panel are not touched by this. `tests/plans.php` tries this with a stand-in.
+With the extension [Plans](https://github.com/bloxent/plans) the owner of the panel decides per game and egg where this page is open, how often a server may be wiped within 24 hours (by hand and by plan; going back does not count), how many wipe plans it may have, and whether plugins and their permissions can be managed. Plans that exist stay and run; a planned wipe over the limit, or while the page is closed, is left out and says so in the history. Files and console of the panel are not touched by this. `tests/plans.php` tries this with a stand-in.
 
 ## Settings
 
@@ -250,12 +250,12 @@ one is complete, so for that time the server has one more than its limit.
 - On very full servers the list of people is read from `latest.log`, which the usual images write. Without it, long lists cannot be read.
 - If two plans fall on one day, only the one that clears more happens. If the panel was away for more than an hour, that wipe is left out.
 - A plugin that was changed by you and has the same name on umod.org would be replaced by an update. The version before stays for the way back.
-- The panel's own activity page shows its sentences only in English. For any other language it needs the extension [Languages](https://github.com/byteprinthq/languages); the pages of this extension do not.
+- The panel's own activity page shows its sentences only in English. For any other language it needs the extension [Languages](https://github.com/bloxent/languages); the pages of this extension do not.
 
 ## Remove it
 
     php artisan rusttools:clear
-    byp remove rusttools
+    blx remove rusttools
 
 The first line deletes the old worlds and plugin files the extension keeps on the servers. Without it they stay in the folder `.rusttools` of each server.
 While old worlds are kept, the removal is refused and names that command. Otherwise the tables, plans included, go with the
@@ -263,7 +263,7 @@ extension. What was set in the game stays as it is.
 
 ## Build it yourself
 
-    byp dev
+    blx dev
 
 A pretended server to try everything on, in one command: `bash tests/start.sh <name of the test panel>`.
 
@@ -275,7 +275,7 @@ does not stop, with the real ten minutes, all on a real panel and node with a se
 
 ## Made by Zrzur
 
-This is part of [Byteprint](https://github.com/byteprinthq), a volunteer project by [Zrzur](https://zrzur.com), the open-source group chat for friends and communities.
+This is part of [Bloxent](https://github.com/bloxent), a volunteer project by [Zrzur](https://zrzur.com), the open-source group chat for friends and communities.
 Questions and wishes: the issues here, or the [Zrzur server](https://zrzur.cc/zrzur).
 
 Rust is a trademark of Facepunch Studios, used here only to say what this is for.
@@ -291,3 +291,5 @@ Rust is a trademark of Facepunch Studios, used here only to say what this is for
 - Parts that came from others keep their own licence. They are named in the file.
 
 The source is open to read; it is not "open source" in the sense of the Open Source Initiative, because of the third point.
+
+The line "Bloxent by Zrzur" has to stay visible. Where it is removed or hidden, the extensions of Bloxent stop until it is back. The panel, its servers and its files are not touched, and nothing is sent to us. Other changes to the code are allowed as the license says.
